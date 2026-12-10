@@ -37,7 +37,7 @@ app_factory = "alta_personas.app:crear_app"
 #   "estricto": cliente y arquitecto son dos cuentas distintas;
 #   "delegado": igual, y el arquitecto puede firmar por un cliente sin cuenta con
 #               `--en-nombre-de` y `--evidencia` (queda registrado).
-gate1_modo = "estricto"
+gate1_modo = "delegado"
 
 [tool.ruff]
 line-length = 100
