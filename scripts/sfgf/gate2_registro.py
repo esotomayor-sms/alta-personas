@@ -1,0 +1,220 @@
+"""Piezas comunes de `registrar_gate2`, `verificar_gate2` y `gate_scope`.
+
+El Gatekeeper corre en un runner efímero: su reporte vive solo como artefacto `gate-report` de la
+corrida de `gate.yml`. Persistir el resultado es registrarlo en `feature-meta.yaml` y copiar el
+reporte a la carpeta de la Feature, en un commit que solo toca **archivos de resultado**. Un reporte
+vale para el código de HEAD si el commit que evaluó es ancestro de HEAD y lo posterior toca
+únicamente esos archivos.
+
+Todo falla cerrado: ante la duda, el resultado no vale y el Gate 2 vuelve a correr.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+from .helpers import find_spec, load_yaml, repo_root
+
+ARTEFACTO = "gate-report"
+WORKFLOW = "gate.yml"
+ARCHIVOS_DEL_REPORTE = ("validation-report.json", "validation-report.md", "reporte_qa.md")
+ESQUEMAS_ADMITIDOS = frozenset({"1.2"})
+VEREDICTOS = ("APPROVED", "REJECTED")
+_OBLIGATORIOS = ("schema_version", "feature_id", "evaluated_commit", "timestamp", "mode", "verdict")
+_MAX_CORRIDAS = "30"
+_MAX_MOSTRADOS = 8
+
+
+class RegistroError(Exception):
+    """El resultado del Gate 2 no se puede registrar ni verificar."""
+
+
+class GhNoDisponible(RegistroError):
+    """No hay `gh` en el PATH."""
+
+
+def _git(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", *args], cwd=repo_root(), capture_output=True, text=True, check=False
+    )
+
+
+def commit_actual() -> str:
+    proc = _git("rev-parse", "HEAD")
+    if proc.returncode != 0 or not proc.stdout.strip():
+        raise RegistroError("no se pudo determinar HEAD (¿es un repositorio git con commits?)")
+    return proc.stdout.strip()
+
+
+def existe_commit(sha: str) -> bool:
+    return bool(sha) and _git("cat-file", "-e", f"{sha}^{{commit}}").returncode == 0
+
+
+def es_ancestro(sha: str) -> bool:
+    return _git("merge-base", "--is-ancestor", sha, "HEAD").returncode == 0
+
+
+def archivos_de_resultado(spec: Path, feature_id: str) -> set[str]:
+    """Rutas (relativas a la raíz) que registrar un resultado puede tocar."""
+    carpeta = spec.relative_to(repo_root()).as_posix()
+    return {
+        f"{carpeta}/feature-meta.yaml",
+        *(f"{carpeta}/{nombre}" for nombre in ARCHIVOS_DEL_REPORTE),
+        ".kiro/specs/_feature-map.md",
+        f".kiro/progress/{feature_id}.md",
+    }
+
+
+def _rutas(salida: str, *, estado: bool) -> set[str]:
+    """Rutas de `git diff -z --name-only` o `git status -z --porcelain` (con renombres)."""
+    entradas = [e for e in salida.split("\0") if e]
+    rutas: set[str] = set()
+    i = 0
+    while i < len(entradas):
+        entrada = entradas[i]
+        if not estado:
+            rutas.add(entrada)
+        else:
+            rutas.add(entrada[3:])
+            if entrada[0] in "RC" or entrada[1] in "RC":
+                i += 1
+                if i < len(entradas):
+                    rutas.add(entradas[i])
+        i += 1
+    return rutas
+
+
+def cambios_fuera_del_resultado(evaluado: str, permitidos: set[str]) -> list[str]:
+    """Archivos distintos entre el commit evaluado y el árbol actual que no son de resultado."""
+    diff = _git("diff", "-z", "--name-only", evaluado, "HEAD")
+    if diff.returncode != 0:
+        raise RegistroError(f"git diff contra {evaluado[:12]} falló: {diff.stderr.strip()[:200]}")
+    estado = _git("status", "-z", "--porcelain", "--untracked-files=all")
+    if estado.returncode != 0:
+        raise RegistroError(f"git status falló: {estado.stderr.strip()[:200]}")
+    tocados = _rutas(diff.stdout, estado=False) | _rutas(estado.stdout, estado=True)
+    return sorted(tocados - permitidos)
+
+
+def exigir_codigo_evaluado(evaluado: str, spec: Path, feature_id: str) -> None:
+    """El reporte vale para el árbol actual: commit existente, ancestro y el resto, resultado."""
+    if not existe_commit(evaluado):
+        raise RegistroError(
+            f"el commit evaluado {evaluado[:12]} no existe en este repositorio "
+            "(¿se clonó el historial completo?)"
+        )
+    if not es_ancestro(evaluado):
+        raise RegistroError(
+            f"el commit evaluado {evaluado[:12]} no es ancestro de HEAD: "
+            "el reporte es de otro código"
+        )
+    ajenos = cambios_fuera_del_resultado(evaluado, archivos_de_resultado(spec, feature_id))
+    if ajenos:
+        lista = ", ".join(ajenos[:_MAX_MOSTRADOS]) + (
+            f" (+{len(ajenos) - _MAX_MOSTRADOS} más)" if len(ajenos) > _MAX_MOSTRADOS else ""
+        )
+        raise RegistroError(
+            f"hay cambios posteriores al commit evaluado {evaluado[:12]} que no son de resultado "
+            f"({lista}): el reporte no vale para este código; el Gate 2 tiene que volver a correr"
+        )
+
+
+def leer_reporte(contenido: bytes, feature_id: str) -> dict[str, Any]:
+    """Valida lo mínimo para registrar: un reporte del Gate 2 completo de esta Feature."""
+    try:
+        datos = json.loads(contenido)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise RegistroError(f"el reporte no es un JSON válido ({type(exc).__name__})") from exc
+    if not isinstance(datos, dict):
+        raise RegistroError("el reporte no es un objeto JSON")
+    for campo in _OBLIGATORIOS:
+        if campo not in datos:
+            raise RegistroError(f"al reporte le falta el campo obligatorio `{campo}`")
+        if not isinstance(datos[campo], str) or not datos[campo]:
+            raise RegistroError(f"el campo `{campo}` del reporte no es un texto")
+    if datos["schema_version"] not in ESQUEMAS_ADMITIDOS:
+        raise RegistroError(
+            f"el esquema {datos['schema_version']} del reporte no es soportado por este tooling "
+            f"(admite {', '.join(sorted(ESQUEMAS_ADMITIDOS))}): "
+            "actualizá el tooling o el Gatekeeper"
+        )
+    if datos["mode"] != "full":
+        raise RegistroError(
+            f"el reporte es del modo `{datos['mode']}`: "
+            "solo el Gate 2 completo (`full`) se registra"
+        )
+    if datos["verdict"] not in VEREDICTOS:
+        raise RegistroError(f"el veredicto `{datos['verdict']}` no es {' ni '.join(VEREDICTOS)}")
+    if datos["feature_id"] != feature_id:
+        raise RegistroError(
+            f"el reporte es de {datos['feature_id']}, no de {feature_id}: no se registra"
+        )
+    return datos
+
+
+def bloque_del_gate_2(feature_id: str) -> tuple[Path, dict[str, Any], dict[str, Any]]:
+    """Carpeta de la spec, el `lifecycle` y el bloque del Gate 2 de una Feature."""
+    spec = find_spec(feature_id)
+    if spec is None:
+        raise RegistroError(f"no existe la spec de {feature_id}")
+    lifecycle = load_yaml(spec / "feature-meta.yaml").get("lifecycle") or {}
+    bloque = lifecycle.get("gate_2_antigravity_validation") or {}
+    return spec, lifecycle, bloque
+
+
+def resultado_registrado(feature_id: str) -> bool:
+    """¿HEAD solo agrega a un commit evaluado un resultado ya registrado? No lanza nunca."""
+    try:
+        spec, _, bloque = bloque_del_gate_2(feature_id)
+        evaluado = str(bloque.get("last_evaluated_commit") or "")
+        if bloque.get("verdict") not in VEREDICTOS or not evaluado:
+            return False
+        if evaluado == commit_actual():
+            return False
+        exigir_codigo_evaluado(evaluado, spec, feature_id)
+    except RegistroError:
+        return False
+    return True
+
+
+def _gh(*args: str) -> str:
+    gh = shutil.which("gh")
+    if gh is None:
+        raise GhNoDisponible("no se encontró `gh` (GitHub CLI) en el PATH")
+    proc = subprocess.run([gh, *args], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise RegistroError(f"`gh {' '.join(args[:2])}` falló: {proc.stderr.strip()[:300]}")
+    return proc.stdout
+
+
+def corridas_del_gate(commit: str) -> list[int]:
+    """Identificadores de las corridas de `gate.yml` sobre un commit (la más reciente primero)."""
+    salida = _gh(
+        "run", "list", "--workflow", WORKFLOW, "--commit", commit,
+        "--json", "databaseId", "--limit", _MAX_CORRIDAS,
+    )  # fmt: skip
+    try:
+        return [int(c["databaseId"]) for c in json.loads(salida)]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise RegistroError("`gh run list` devolvió algo que no se entiende") from exc
+
+
+def descargar_artefacto(corrida: int, destino: Path) -> Path:
+    """Baja el artefacto `gate-report` de una corrida y devuelve la carpeta con sus archivos."""
+    try:
+        _gh("run", "download", str(corrida), "-n", ARTEFACTO, "-D", str(destino))
+    except GhNoDisponible:
+        raise
+    except RegistroError as exc:
+        raise RegistroError(
+            f"no se pudo bajar el artefacto {ARTEFACTO} de la corrida {corrida}: {exc}"
+        ) from exc
+    if not (destino / "validation-report.json").is_file():
+        raise RegistroError(
+            f"el artefacto {ARTEFACTO} de la corrida {corrida} no trae validation-report.json"
+        )
+    return destino

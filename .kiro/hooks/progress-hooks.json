@@ -1,0 +1,25 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Cargar progreso de la Feature al iniciar sesión",
+      "description": "Imprime el archivo de progreso de la Feature (por rama) para que entre al contexto.",
+      "trigger": "SessionStart",
+      "action": {
+        "type": "command",
+        "command": "uv run python -m scripts.sfgf.progress_context"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "Regenerar estado actual del progreso tras cada tarea",
+      "description": "Actualiza solo el bloque generado (estado, tareas, commit, tests, Gate 2).",
+      "trigger": "PostTaskExec",
+      "action": {
+        "type": "command",
+        "command": "uv run python -m scripts.sfgf.update_progress --generated-only"
+      },
+      "timeout": 60
+    }
+  ]
+}

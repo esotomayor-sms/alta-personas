@@ -1,0 +1,21 @@
+# Plantilla de SF-GF. Reemplazar los handles por las personas o equipos reales del proyecto.
+# Todo lo que puede debilitar un control del framework exige revisión de su dueño. Esto importa
+# porque en un `pull_request` GitHub ejecuta el workflow y los scripts de la propia rama del PR:
+# un PR podría editar scripts/sfgf/ o .github/workflows/ para que el control que lo audita pase.
+# Se complementa con la protección de la rama principal (ver README.md de esta carpeta).
+
+# Gobierno del framework y la configuración agéntica
+/.kiro/steering/          @esotomayor-sms @esotomayor-sms
+/.kiro/hooks/             @esotomayor-sms
+/.kiro/workflows/         @esotomayor-sms
+/.kiro/authorities.yaml   @esotomayor-sms
+
+# Los controles mismos: scripts del tooling y CI
+/scripts/sfgf/            @esotomayor-sms @esotomayor-sms
+/.github/                 @esotomayor-sms @esotomayor-sms
+
+# Documentación del sistema
+/docs/                    @esotomayor-sms @esotomayor-sms
+
+# Seguridad
+/semgrep-rules/           @esotomayor-sms

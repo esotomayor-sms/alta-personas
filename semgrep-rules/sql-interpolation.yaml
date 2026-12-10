@@ -1,0 +1,24 @@
+rules:
+  - id: sfgf-sql-string-interpolation
+    languages: [python]
+    severity: ERROR
+    message: >
+      Prohibido interpolar strings en SQL (REQ-SEC de security-policies.md).
+      Usá parámetros enlazados del ORM/driver.
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $X.execute(f"...$ARG...")
+          - pattern: |
+              $X.execute("...".format(...))
+          - pattern: |
+              $X.execute("..." % ...)
+          - pattern: |
+              $X.text(f"...$ARG...")
+          - pattern: |
+              $X.text("...".format(...))
+          - pattern: |
+              $X.text("..." % ...)
+    paths:
+      include:
+        - "src/**"

@@ -1,0 +1,118 @@
+name: CI
+
+# Plantilla de SF-GF (templates/tooling). Ver README.md de esta carpeta.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  quality:
+    name: Calidad (ruff, mypy, tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - name: Lint y formato
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Tipos
+        run: uv run mypy src
+      - name: Tests + PBT + cobertura
+        run: uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85 --cov-report=xml
+      - name: Trazabilidad y anti-gaming de los tests de la Feature de la rama
+        # Cada cláusula y propiedad tiene un test marcado; sin `assert … or True`, `except Exception`
+        # ni `max_examples` fijo. El nombre de la rama va por el entorno (ver gate.yml).
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          FEATURE=$(uv run python -m scripts.sfgf.gate_scope --head-ref "$HEAD_REF" --feature-only | sed -n 's/^feature=//p')
+          if [ -n "$FEATURE" ]; then
+            uv run python -m scripts.sfgf.lint_tests --feature "$FEATURE"
+          fi
+
+  governance:
+    name: Gobernanza (metas, mapa, docs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - name: Validar feature-meta.yaml
+        run: uv run python -m scripts.sfgf.validate_metas
+      - name: Verificar _feature-map.md generado
+        run: uv run python -m scripts.sfgf.gen_feature_map --check
+      - name: Verificar DER generado
+        run: uv run python -m scripts.sfgf.gen_der --check
+      - name: Verificar OpenAPI generado
+        run: uv run python -m scripts.sfgf.gen_openapi --check
+      - name: Lint del contrato (EARS, propiedades, referencias cruzadas)
+        run: uv run python -m scripts.sfgf.lint_spec --all
+      - name: Informe del Gate 1 (solo en PR de especificación)
+        # Resume para quien firma: contrato, análisis, firmas y cambios contra la rama base. La rama
+        # va por el entorno (nunca interpolada en `run:`). En ramas que no son `spec/` no imprime nada.
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then git fetch --quiet origin "$BASE_REF"; fi
+          uv run python -m scripts.sfgf.gate1_report --head-ref "$HEAD_REF" ${BASE_REF:+--base "origin/$BASE_REF"} >> "$GITHUB_STEP_SUMMARY"
+      - name: Congelamiento de la spec de la Feature de la rama
+        # El nombre de la rama se pasa por el entorno (ver gate.yml). En un `push` a main
+        # `head_ref` está vacío y no hay Feature que verificar.
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          FEATURE=$(uv run python -m scripts.sfgf.gate_scope --head-ref "$HEAD_REF" --feature-only | sed -n 's/^feature=//p')
+          if [ -n "$FEATURE" ]; then
+            uv run python -m scripts.sfgf.check_freeze --feature "$FEATURE"
+          fi
+
+  security:
+    name: Seguridad (bandit, pip-audit, gitleaks, semgrep)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - name: Bandit (SAST Python)
+        run: uv run --with bandit bandit -q -r src
+      - name: pip-audit (dependencias)
+        run: uv run --with pip-audit pip-audit --progress-spinner off
+      - name: Gitleaks (secretos)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Semgrep
+        run: |
+          uvx semgrep scan --config=p/ci --config=auto \
+            --config=semgrep-rules --error src
+
+  pr-title:
+    name: Título de PR (Conventional Commits)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: amannn/action-semantic-pull-request@v5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            test
+            refactor
+            docs
+            chore
+            spec
+            steering

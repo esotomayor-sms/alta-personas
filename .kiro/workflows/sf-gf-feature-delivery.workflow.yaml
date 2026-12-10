@@ -1,0 +1,170 @@
+name: sf-gf-feature-delivery
+description: >
+  Construcción de una Feature con TDD de doble bucle y revisión interna multi-modelo.
+  El Gate 2 (Antigravity) NO se ejecuta acá: corre en CI como status check, sobre la
+  copia limpia de la rama, para mantener la separación de poderes (el constructor no se
+  audita a sí mismo). El diseño y las tareas ya fueron aprobados en el Gate 1; este
+  workflow los consume, no los regenera. El worktree lo crea la persona con
+  `scripts.sfgf.create_worktree` antes de abrir Kiro; el primer paso lo verifica, no lo crea.
+
+  ANTES DE USARLO en un producto: reemplazar MODEL_CODER, MODEL_A y MODEL_B por los IDs reales
+  que muestra `/model` (tres familias distintas) y correr
+  `uv run python -m scripts.sfgf.check_workflow`, que falla si dos comparten familia.
+inputs:
+  feature_id: string
+  spec_dir: string          # relativo al worktree, ej. .kiro/specs/FEAT-002-<slug>
+  worktree_path: string
+  progress_path: string     # ej. .kiro/progress/FEAT-002.md
+steps:
+  - type: step
+    id: setup-worktree
+    agent: wf-coder
+    modelId: "glm-5"   # TODO: ID real de `/model`; familia distinta a MODEL_A y MODEL_B
+    effortLevel: low
+    prompt: >
+      En {{worktree_path}}, verificá que sea un worktree limpio para {{feature_id}} y que la rama
+      sea feat/{{feature_id}}-* (no modifiques el checkout primario). Verificá que existan
+      {{spec_dir}}/requirements.md, design.md, tasks.md y feature-meta.yaml. Verificá que
+      feature-meta.yaml esté en estado SPEC_APPROVED con gate_1_spec_signoff completo y
+      requirements_sha256 presente.
+
+      Verificá el contrato ANTES de cambiar el estado: ejecutá
+        uv run python -m scripts.sfgf.check_freeze --feature {{feature_id}}
+      Si falla, detenete y reportalo: el contrato no puede cambiar en construcción, y la Feature
+      no debe quedar en AGENT_BUILDING.
+
+      Archivá lo que dejó una corrida anterior, para que un veredicto viejo no corte los bucles:
+      si existen {{spec_dir}}/internal-code-review.json, {{spec_dir}}/design-review.json,
+      .kiro/workflow-runs/{{feature_id}}-review-a.md o .kiro/workflow-runs/{{feature_id}}-review-b.md,
+      movelos a .kiro/workflow-runs/_archive/ agregando al nombre @ y la spec_version de
+      feature-meta.yaml. No los dejes en su lugar.
+
+      Después ejecutá
+        uv run python -m scripts.sfgf.set_status --feature {{feature_id}} --to AGENT_BUILDING
+      Ejecutá
+        uv run python -m scripts.sfgf.update_progress --generated-only --feature {{feature_id}}
+      Si {{progress_path}} no existe, el script lo crea desde .kiro/progress/progress.template.md
+      con la Feature, la versión y el título ya completos; no lo copies a mano.
+
+  - type: repeat
+    id: design-consistency-loop
+    maxIterations: 1
+    onMaxIterations: pause
+    stopCondition:
+      fileCheck:
+        path: "{{worktree_path}}/{{spec_dir}}/design-review.json"
+        jsonPath: "$.verdict"
+        value: "APPROVED"
+    steps:
+      - type: step
+        id: design-consistency-check
+        agent: wf-design-reviewer
+        effortLevel: high
+        artifacts:
+          design_review: "{{worktree_path}}/{{spec_dir}}/design-review.json"
+        prompt: >
+          En {{worktree_path}}, auditá {{spec_dir}}/design.md y tasks.md contra
+          {{spec_dir}}/requirements.md y .kiro/steering/. Como el diseño ya está aprobado en el
+          Gate 1, NO lo regeneres: solo verificá cobertura. Escribí
+          {{spec_dir}}/design-review.json con {"verdict": "APPROVED" | "REVISE", "findings": [...]}.
+          Si es REVISE, listá qué falta cubrir para que un humano lo corrija.
+
+  - type: repeat
+    id: tdd-implementation-and-review-loop
+    maxIterations: 3
+    onMaxIterations: pause
+    stopCondition:
+      fileCheck:
+        path: "{{worktree_path}}/{{spec_dir}}/internal-code-review.json"
+        jsonPath: "$.verdict"
+        value: "APPROVED"
+    steps:
+      - type: step
+        id: execute-tdd-waves
+        agent: wf-coder
+        modelId: "glm-5"
+        effortLevel: high
+        artifacts:
+          progress: "{{worktree_path}}/{{progress_path}}"
+        prompt: >
+          En {{worktree_path}}, leé primero {{progress_path}} para ubicarte y verificá contra
+          git, tasks.md y los tests (si hay diferencias, mandan el código y los tests).
+
+          Si existe {{spec_dir}}/internal-code-review.json con "verdict": "REVISE", esta es una
+          vuelta de corrección: leé sus findings y corregí solo esos, un test por hallazgo
+          (primero el test que lo reproduce, después el arreglo mínimo), antes de seguir con las
+          Waves. No reabras lo que la revisión no objetó.
+
+          Ejecutá las Waves de {{spec_dir}}/tasks.md respetando TDD: Wave 1 contratos/stubs,
+          Wave 2 tests en RED, Wave 3 implementación en GREEN, Wave 4 refactor/integración.
+          Al cerrar CADA wave, en este orden:
+            1. uv run python -m scripts.sfgf.wave_gate --mode posttask
+               (en la Wave 2 exige que los tests fallen por la razón correcta, no por ImportError;
+               si sale con un código distinto de 0, corregí antes de pasar a la wave siguiente)
+            2. uv run python -m scripts.sfgf.update_progress --generated-only --feature {{feature_id}}
+            3. actualizá en {{progress_path}} las secciones Próximo paso, Decisiones, Enfoques
+               descartados, Bloqueos y Bitácora (máximo 10 entradas).
+          Las tareas paralelas no escriben el progreso. No modifiques requirements.md ni design.md.
+
+          Antes de terminar, corré `uv run ruff check .`, `uv run mypy src` y
+          `uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85`
+          (el mismo comando que corre el pre-flight del Gate 2: con 500 ejemplos aparecen
+          contraejemplos que el perfil dev no encuentra; si Hypothesis encuentra uno, fijalo con
+          @example junto a la propiedad).
+
+      - type: parallel
+        id: dual-model-internal-reviews
+        joinPolicy: all
+        branches:
+          - type: step
+            id: review-logic-and-tdd
+            agent: semantic_reviewer
+            modelId: "claude-opus-5.5"   # TODO: ID real de `/model`; familia distinta a MODEL_CODER y MODEL_B
+            artifacts:
+              review_a: "{{worktree_path}}/.kiro/workflow-runs/{{feature_id}}-review-a.md"
+            prompt: >
+              En {{worktree_path}}, revisá lógica y calidad de tests contra {{spec_dir}}/requirements.md
+              y design.md. Verificá que los tests unitarios y PBT no sean tautológicos ni vacíos.
+              No leas {{progress_path}} ni las otras revisiones. Escribí tus hallazgos en
+              {{worktree_path}}/.kiro/workflow-runs/{{feature_id}}-review-a.md; la primera línea del
+              archivo es `Veredicto: APROBADO` o `Veredicto: REVISE`.
+
+          - type: step
+            id: review-arch-and-security
+            agent: semantic_reviewer
+            modelId: "gpt-5.6-terra"   # TODO: ID real de `/model`; familia distinta a MODEL_CODER y MODEL_A
+            artifacts:
+              review_b: "{{worktree_path}}/.kiro/workflow-runs/{{feature_id}}-review-b.md"
+            prompt: >
+              En {{worktree_path}}, revisá arquitectura y seguridad contra .kiro/steering/structure.md
+              y security-policies.md. No leas {{progress_path}} ni las otras revisiones. Escribí tus
+              hallazgos en {{worktree_path}}/.kiro/workflow-runs/{{feature_id}}-review-b.md; la
+              primera línea del archivo es `Veredicto: APROBADO` o `Veredicto: REVISE`.
+
+      - type: step
+        id: aggregate-internal-reviews
+        agent: wf-review-aggregator
+        artifacts:
+          internal_review: "{{worktree_path}}/{{spec_dir}}/internal-code-review.json"
+        prompt: >
+          Si {{artifacts.review_a}} o {{artifacts.review_b}} no existen o no empiezan con una línea
+          `Veredicto:`, la revisión no ocurrió: escribí REVISE con un hallazgo de proceso y no
+          consolides (en el ciclo de prueba un revisor terminó dos veces sin escribir su informe).
+          En {{worktree_path}}, consolidá {{artifacts.review_a}} y {{artifacts.review_b}} en
+          {{spec_dir}}/internal-code-review.json con {"verdict": "APPROVED" | "REVISE", "findings": [...]}.
+
+  - type: step
+    id: commit-and-handoff
+    agent: wf-coder
+    modelId: "glm-5"
+    effortLevel: low
+    prompt: >
+      En {{worktree_path}}, verificá que el contrato no cambió durante la construcción:
+        uv run python -m scripts.sfgf.check_freeze --feature {{feature_id}}
+      Si falla, detenete y reportalo. Después ejecutá
+        uv run python -m scripts.sfgf.set_status --feature {{feature_id}} --to INDEPENDENT_VALIDATION
+        uv run python -m scripts.sfgf.update_progress --generated-only --feature {{feature_id}}
+      Hacé commit con mensaje Conventional Commit: "feat({{feature_id}}): <resumen>".
+      NO ejecutes el Gatekeeper: el Gate 2 corre en CI sobre esta rama. El push y el PR
+      los hace el Agentic Tech Lead (o un paso de PR si se habilita). Si el Gate 2 rechaza,
+      la remediación sigue .kiro/prompts/remediar-gate2.md, en este mismo worktree.

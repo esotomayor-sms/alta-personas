@@ -1,0 +1,101 @@
+name: Gate 2 (Antigravity)
+
+# Plantilla de SF-GF (templates/tooling). El Gate 2 corre acá, en CI, sobre la copia limpia de la
+# rama: nunca dentro del workflow de Kiro. Ver README.md de esta carpeta (checks obligatorios y
+# límite de este control).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read   # verificar_gate2 lee las corridas y el artefacto `gate-report` de la propia rama
+
+jobs:
+  gatekeeper:
+    name: Gatekeeper clean-room
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # gate_scope compara contra la rama base
+          # La cabeza del PR y no el commit de merge sintético que checkout toma por defecto en
+          # `pull_request`: el registro del resultado exige un commit evaluado que sea ancestro
+          # de HEAD (registrar_gate2), y el SHA de un merge sintético no está en la rama.
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: astral-sh/setup-uv@v6
+      - name: Decidir el alcance del Gate 2
+        id: feature
+        # El nombre de la rama lo controla quien abre el PR: se pasa por el entorno y se cita
+        # en el shell; nunca se interpola con ${{ }} dentro de `run:` (inyección de comandos
+        # con acceso a GEMINI_API_KEY y GATEKEEPER_PAT).
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          uv run python -m scripts.sfgf.gate_scope --head-ref "$HEAD_REF" --base "origin/$BASE_REF" >> "$GITHUB_OUTPUT"
+      # `resultado_registrado=true`: HEAD solo suma archivos de resultado a un commit cuyo Gate 2
+      # ya se registró (registrar_gate2). No se vuelve a llamar al modelo: se verifica el registro.
+      - name: Checkout del Gatekeeper (versión fijada)
+        if: steps.feature.outputs.feature != '' && steps.feature.outputs.resultado_registrado != 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.GATEKEEPER_REPO }}   # ej. sms/sfgf-gatekeeper
+          ref: ${{ vars.GATEKEEPER_VERSION }}         # ej. 0.2.0 (tag): nunca una rama
+          path: .gatekeeper
+          # Gatekeeper privado: PAT de solo lectura. Público: sin PAT, rige el token del workflow.
+          token: ${{ secrets.GATEKEEPER_PAT || github.token }}
+      - name: Ejecutar Gate 2
+        if: steps.feature.outputs.feature != '' && steps.feature.outputs.resultado_registrado != 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FEATURE: ${{ steps.feature.outputs.feature }}
+          GATEKEEPER_MODEL: ${{ vars.GATEKEEPER_MODEL }}
+          GATEKEEPER_CONCURRENCY: ${{ vars.GATEKEEPER_CONCURRENCY }}
+        run: |
+          SPEC=$(ls -d ".kiro/specs/${FEATURE}-"* 2>/dev/null | head -1 || true)
+          if [ -z "$SPEC" ]; then
+            echo "::error::no se encontró la spec de ${FEATURE} en .kiro/specs/"
+            exit 1
+          fi
+          # --extra antigravity: el backend por defecto del Gatekeeper es `antigravity` y el SDK
+          # (`google-antigravity`) es una dependencia opcional; sin el extra no se instala y el
+          # Gate 2 falla cerrado (CRITICAL → REJECTED).
+          uv run --project .gatekeeper --extra antigravity \
+            sfgf-gatekeeper run \
+              --workspace . \
+              --spec "$SPEC" \
+              --output-dir gate-out \
+              ${GATEKEEPER_MODEL:+--model "$GATEKEEPER_MODEL"} \
+              ${GATEKEEPER_CONCURRENCY:+--concurrency "$GATEKEEPER_CONCURRENCY"}
+      # El resultado no se persiste desde acá (el runner es efímero): queda como artefacto y
+      # `registrar_gate2` lo lleva al repositorio. Una sola ruta, para que los archivos queden en
+      # la raíz del artefacto, donde los buscan `registrar_gate2` y `verificar_gate2`.
+      - name: Publicar reporte como artefacto
+        if: always() && steps.feature.outputs.resultado_registrado != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-report
+          path: gate-out
+          if-no-files-found: ignore
+      - name: Verificar el resultado registrado
+        if: steps.feature.outputs.feature != '' && steps.feature.outputs.resultado_registrado == 'true'
+        env:
+          FEATURE: ${{ steps.feature.outputs.feature }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          uv run python -m scripts.sfgf.verificar_gate2 --feature "$FEATURE"
+      - name: Publicar veredicto en el resumen
+        if: always()
+        run: |
+          if [ -f gate-out/validation-report.md ]; then
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            head -n 40 gate-out/validation-report.md >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi

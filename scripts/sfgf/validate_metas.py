@@ -1,0 +1,99 @@
+"""Valida todos los feature-meta.yaml (estados, gates, tallas, dependencias).
+
+Salida 0 = OK. Usado en CI (governance) y en el Gate 1.
+"""
+
+from __future__ import annotations
+
+import sys
+from typing import Any
+
+from .helpers import load_yaml, spec_dirs
+
+ALLOWED_STATUS = {
+    "DISCOVERY",
+    "SPECIFYING",
+    "SPEC_APPROVED",
+    "AGENT_BUILDING",
+    "INDEPENDENT_VALIDATION",
+    "CLIENT_SHOWCASE",
+    "RELEASED",
+    "BLOCKED",
+}
+POINTS = {"XS": 1, "S": 2, "M": 4, "L": 8}
+_PAST_GATE1 = {
+    "SPEC_APPROVED",
+    "AGENT_BUILDING",
+    "INDEPENDENT_VALIDATION",
+    "CLIENT_SHOWCASE",
+    "RELEASED",
+}
+
+
+def release_errors(fid: str, lifecycle: dict[str, Any]) -> list[str]:
+    """`RELEASED` exige Gate 2 APPROVED, Gate 3 aceptado y firmas reales (no simuladas)."""
+    errores = []
+    if (lifecycle.get("gate_2_antigravity_validation") or {}).get("verdict") != "APPROVED":
+        errores.append(f"{fid}: RELEASED sin Gate 2 APPROVED")
+    uat = lifecycle.get("gate_3_client_uat") or {}
+    if not (uat.get("accepted") and uat.get("accepted_by") and uat.get("accepted_at")):
+        errores.append(
+            f"{fid}: RELEASED sin aceptación del Gate 3 (accepted, accepted_by, accepted_at)"
+        )
+    signoff = lifecycle.get("gate_1_spec_signoff") or {}
+    firmas = [
+        signoff.get("client_approver") or "",
+        signoff.get("architect_approver") or "",
+        uat.get("accepted_by") or "",
+    ]
+    if any("simulado" in f.lower() for f in firmas):
+        errores.append(f"{fid}: RELEASED con firmas simuladas: hacen falta las firmas reales")
+    return errores
+
+
+def main() -> int:
+    errors: list[str] = []
+    by_id: dict[str, dict[str, Any]] = {}
+    for spec in spec_dirs():
+        meta = load_yaml(spec / "feature-meta.yaml")
+        fid = meta.get("feature_id")
+        if not fid:
+            errors.append(f"{spec.name}: falta feature_id")
+            continue
+        by_id[fid] = meta
+        lifecycle = meta.get("lifecycle") or {}
+        status = lifecycle.get("status")
+        if status not in ALLOWED_STATUS:
+            errors.append(f"{fid}: estado inválido {status}")
+        sizing = meta.get("sizing") or {}
+        tshirt = sizing.get("t_shirt")
+        if tshirt not in POINTS:
+            errors.append(f"{fid}: talla inválida {tshirt}")
+        elif sizing.get("spec_points") != POINTS[tshirt]:
+            errors.append(f"{fid}: spec_points no coincide con la talla {tshirt}")
+        if status in _PAST_GATE1:
+            signoff = lifecycle.get("gate_1_spec_signoff") or {}
+            if not (signoff.get("client_approved") and signoff.get("architect_approved")):
+                errors.append(f"{fid}: en {status} sin sign-off del Gate 1 completo")
+            if not lifecycle.get("requirements_sha256"):
+                errors.append(f"{fid}: en {status} sin requirements_sha256")
+        if status == "RELEASED":
+            errors.extend(release_errors(fid, lifecycle))
+    for fid, meta in by_id.items():
+        for dep in meta.get("dependencies") or []:
+            dep_meta = by_id.get(dep)
+            if dep_meta is None:
+                errors.append(f"{fid}: dependencia desconocida {dep}")
+            else:
+                dep_wave = dep_meta.get("product_wave") or 0
+                if dep_wave >= (meta.get("product_wave") or 0):
+                    errors.append(f"{fid}: dependencia {dep} está en la misma wave o posterior")
+    if errors:
+        sys.stderr.write("Errores en feature-meta:\n- " + "\n- ".join(errors) + "\n")
+        return 1
+    print(f"[metas] {len(by_id)} Features válidas.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,81 @@
+"""Transición determinista del estado de una Feature (validando precondiciones).
+
+Uso: python -m scripts.sfgf.set_status --feature FEAT-002 --to SPEC_APPROVED
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+from .helpers import find_spec, load_yaml, write_yaml
+from .validate_metas import release_errors
+
+_PAST_GATE1 = {
+    "SPEC_APPROVED",
+    "AGENT_BUILDING",
+    "INDEPENDENT_VALIDATION",
+    "CLIENT_SHOWCASE",
+    "RELEASED",
+}
+# Máquina de estados de 04-gestion-de-proyectos-feature-driven.md §3. Saltearse un estado deja la
+# telemetría sin la transición (en el ciclo de prueba, SPEC_APPROVED → INDEPENDENT_VALIDATION).
+_TRANSICIONES = {
+    "DISCOVERY": {"SPECIFYING"},
+    "SPECIFYING": {"SPEC_APPROVED"},
+    "SPEC_APPROVED": {"AGENT_BUILDING"},
+    "AGENT_BUILDING": {"INDEPENDENT_VALIDATION"},
+    "INDEPENDENT_VALIDATION": {"AGENT_BUILDING", "CLIENT_SHOWCASE"},  # rechazo → remediación
+    "CLIENT_SHOWCASE": {"RELEASED", "SPECIFYING"},  # Change Request → nueva versión
+    "RELEASED": {"SPECIFYING"},  # nueva versión de una Feature liberada
+}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--feature", required=True)
+    parser.add_argument("--to", required=True)
+    args = parser.parse_args()
+    spec = find_spec(args.feature)
+    if not spec:
+        print(f"error: no existe la spec de {args.feature}", file=sys.stderr)
+        return 2
+    meta_path = spec / "feature-meta.yaml"
+    meta = load_yaml(meta_path)
+    lifecycle = meta.setdefault("lifecycle", {})
+    actual = lifecycle.get("status")
+    permitidos = _TRANSICIONES.get(actual, set()) | {"BLOCKED"}
+    if actual == "BLOCKED":
+        permitidos = set(_TRANSICIONES) - {"RELEASED"}
+    if args.to != actual and args.to not in permitidos:
+        print(
+            f"error: transición no permitida {actual} → {args.to} "
+            f"(permitidas: {', '.join(sorted(permitidos))})",
+            file=sys.stderr,
+        )
+        return 1
+    if args.to in _PAST_GATE1:
+        signoff = lifecycle.get("gate_1_spec_signoff") or {}
+        if not (signoff.get("client_approved") and signoff.get("architect_approved")):
+            print(f"error: {args.to} requiere el sign-off completo del Gate 1", file=sys.stderr)
+            return 1
+        if not lifecycle.get("requirements_sha256"):
+            print("error: falta el requirements_sha256 (ejecutá record_freeze.py)", file=sys.stderr)
+            return 1
+    if args.to == "RELEASED" and (errores := release_errors(args.feature, lifecycle)):
+        print("error: " + "; ".join(errores), file=sys.stderr)
+        return 1
+    lifecycle["status"] = args.to
+    write_yaml(meta_path, meta)
+    print(f"[status] {args.feature} → {args.to}")
+    if args.to == "SPEC_APPROVED" and actual != "SPEC_APPROVED":
+        print(
+            f"Siguiente paso: crear el worktree con "
+            f"`uv run python -m scripts.sfgf.create_worktree --feature {args.feature}` y abrir "
+            "Kiro sobre esa carpeta (el workflow no lo crea: solo lo verifica)."
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

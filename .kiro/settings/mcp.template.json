@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "webkb": {
+      "command": "uvx",
+      "args": ["webkb-mcp"],
+      "disabled": true
+    },
+    "codegraph": {
+      "command": "codegraph",
+      "args": ["mcp"],
+      "disabled": true
+    },
+    "fetch": {
+      "command": "uvx",
+      "args": ["mcp-server-fetch"],
+      "disabled": true
+    }
+  }
+}

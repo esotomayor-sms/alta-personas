@@ -1,0 +1,36 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Lint y formato del archivo guardado",
+      "description": "Ejecuta ruff check --fix y ruff format sobre el archivo recién guardado (lo recibe por STDIN).",
+      "trigger": "PostFileSave",
+      "matcher": "\\.py$",
+      "action": {
+        "type": "command",
+        "command": "uv run python -m scripts.sfgf.lint_changed"
+      },
+      "timeout": 60
+    },
+    {
+      "name": "Gate de tests según la fase (wave)",
+      "description": "Verifica los tests acordes a la wave actual: RED en la Wave 2, suite completa en las siguientes.",
+      "trigger": "PostTaskExec",
+      "action": {
+        "type": "command",
+        "command": "uv run python -m scripts.sfgf.wave_gate --mode posttask"
+      },
+      "timeout": 300
+    },
+    {
+      "name": "Gate de cierre de turno",
+      "description": "Exige progreso actualizado y tests verdes antes de terminar; bloquea con motivo (con límite anti-loop).",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "uv run python -m scripts.sfgf.stop_gate"
+      },
+      "timeout": 300
+    }
+  ]
+}
