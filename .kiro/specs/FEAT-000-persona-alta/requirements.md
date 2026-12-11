@@ -13,7 +13,7 @@
   - Validación del Documento contra registros oficiales (RENAPER) y unicidad del email.
   - Tope de tamaño del cuerpo (`413`): esta Feature no lo impone. Las longitudes máximas de §1.1 acotan solo las entradas válidas.
   - Encabezado `Location` en el `201`: no hay recurso consultable al que apunte.
-  - Prueba de carrera con interleaving forzado entre dos Altas simultáneas del mismo Documento: SQLite serializa las escrituras. La unicidad la garantiza una restricción `UNIQUE` y el camino de código es el mismo que el del duplicado secuencial (`CLR-04`).
+  - Garantías ante Altas simultáneas del mismo Documento: el ensayo no promete un resultado bajo concurrencia ni lo prueba. La restricción `UNIQUE` queda como defensa en profundidad (`CLR-04`).
   - Medición del p95 del Alta (< 300 ms, `product.md` §1): es un KPI del producto y no se verifica en el Gate 2 de esta Feature.
 ### 1.1. Definiciones
 - **Entrada de Alta**: cuerpo JSON de `POST /personas`. Es un **objeto** con exactamente estas claves (cualquier otra clave es inválida):
@@ -36,7 +36,7 @@
   2. el `Content-Type` está ausente o no es `application/json` (se admiten parámetros como `charset=utf-8`);
   3. la petición trae algún parámetro de query;
   4. la Persona no cumple la Mayoría de edad.
-- **Datos de la Persona**: los valores recibidos o guardados de `nombre`, `apellido`, `tipo_documento` junto con `numero_documento`, `fecha_nacimiento` y `email`.
+- **Datos de la Persona**: los valores recibidos o guardados de `nombre`, `apellido`, el Documento, `fecha_nacimiento` y `email`. El Documento es el par `tipo_documento` y `numero_documento`: `tipo_documento` solo (`DNI` o `PASAPORTE`) no identifica a nadie y no es un Dato de la Persona por sí mismo, así que un Documento se considera expuesto cuando aparece su `numero_documento`.
 - **ProblemDetails**: cuerpo JSON (`application/problem+json`, RFC 7807) con `type`, `title`, `status`, `detail`, `code` y `correlation_id`. Todas las respuestas de error de la API usan este formato, incluidas `404`, `405` y `500`. El catálogo de códigos está en `design.md` §5.
 - **Identificador de correlación**: UUID v4 que el servidor genera en cada petición. Se devuelve en el encabezado `X-Correlation-ID` de toda respuesta y en el `correlation_id` de todo ProblemDetails. Un `X-Correlation-ID` recibido se ignora.
 ---
@@ -62,7 +62,7 @@
 | `CLR-01` | ¿Qué código lleva el rechazo por Mayoría de edad: uno propio o el de validación? | Aceptada por el cliente (modo delegado, 2026-12-11): el mismo `422 ENTRADA_INVALIDA` que el resto de las Entradas inválidas, para no superar las 4 cláusulas del ensayo. | `REQ-01.3` |
 | `CLR-02` | ¿En qué zona horaria se calcula Hoy para la Mayoría de edad? | Aceptada por el cliente (modo delegado, 2026-12-11): UTC, la que entrega el `Clock` (`tech.md` §3.3). Entre las 21:00 y las 24:00 de Argentina, Hoy ya es el día siguiente. | `REQ-01.3` |
 | `CLR-03` | ¿Qué formatos de `numero_documento` son válidos y cuál es su forma canónica? | Aceptada por el cliente (modo delegado, 2026-12-11): DNI `[1-9][0-9]{6,7}` y PASAPORTE `[A-Z0-9]{6,9}`, sin normalizar. Al no haber normalización, dos Documentos son iguales solo si son idénticos byte a byte. | `REQ-01.2`, `REQ-01.3` |
-| `CLR-04` | ¿Qué pasa con dos Altas simultáneas del mismo Documento? | Aceptada por el cliente (modo delegado, 2026-12-11): la restricción `UNIQUE (tipo_documento, numero_documento)` rechaza la segunda con `409`. No se prueba con interleaving forzado (fuera de alcance, §1). | `REQ-01.2` |
+| `CLR-04` | ¿Qué pasa con dos Altas simultáneas del mismo Documento? | Aceptada por el cliente (modo delegado, 2026-12-11; revisada tras la auditoría spec-only, ronda 1): el ensayo no declara garantías ante Altas simultáneas. La restricción `UNIQUE (tipo_documento, numero_documento)` queda como defensa en profundidad, sin prueba de carrera (fuera de alcance, §1). | `REQ-01.2` |
 | `CLR-05` | ¿El `422` lista los campos inválidos? | Aceptada por el cliente (modo delegado, 2026-12-11): no. El `detail` es un texto fijo; así no puede reflejar claves extra enviadas por el cliente. | `REQ-01.3` |
 ---
 ## 5. Checklist de Aprobación con el Cliente (Sign-Off Funcional / Demo UAT)
