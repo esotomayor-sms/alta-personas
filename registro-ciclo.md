@@ -17,7 +17,14 @@ Modelos: constructor `glm-5` (zhipu), revisor A `claude-opus-5.5` (anthropic), r
 | C1 a C3. Kiro carga steering, hooks y workflow | OK | | Verificado en el panel de Kiro IDE: 6 archivos de steering, 2 de hooks y `sf-gf-feature-delivery`. `/config` no existe en el IDE. | H7 |
 | C4. `validar_workflow` | OK: 0 errores, 4 avisos | | Los mismos 4 avisos de B2. | |
 | C5. Permiso `uv run` | | | | |
-| D. Pista 1 (D1 a D9) | | | | |
+| D1. Rama de spec y Feature | OK | | `[spec] creada .kiro/specs/FEAT-000-persona-alta` · `[status] FEAT-000 → SPECIFYING` · `[metas] 1 Features válidas.` Talla XS tras el recorte del steering (PR #5). | |
+| D2. Spec con Kiro Specs | OK con desvío | | El «+» del panel *Specs* no muestra «Feature» ni «Requirements-First»: abre el chat en modo Spec y las opciones las pregunta Kiro en el chat. Kiro escribió en la carpeta existente y copió `checklist-transversal.md`. No actualizó `spec_version` ni los contadores del meta (ningún script lo hace); se pusieron a mano `1.0.0`, 4 y 5. Redactor `claude-opus-5.5`. | H8, H9 |
+| D3. `lint_spec` | OK | | `[lint_spec] FEAT-000-persona-alta: 4 cláusulas y 5 propiedades, sin errores.` | |
+| D4. Analyze Requirements | OK con desvío | | El analizador rechaza el formato de SF-GF: exige encabezados en inglés (`## Introduction`, `### Requirement 1`, `**User Story:**`). Kiro analizó una copia temporal con esos encabezados: 0 hallazgos. Registrado con esa fuente. CLR-01 a CLR-05 aceptadas por el cliente (delegado). | H10 |
+| D5. Commit del contrato | OK | | `b3fdf3e`, rebasado a `0b60274` sobre la recopia de la skill. | |
+| D6. Auditoría spec-only, ronda 1 | 9 bloqueantes | | Con la skill y un sub-agente: la prueba de aislamiento dio `LEIDO` para `tasks.md` (fuera del clean-room) y el sub-agente corrió con `claude-opus-5.5`, no con su `model` (`gpt-5.6-terra`, conteo en logs 1 → 1). La skill paró. Repetida por ventana sobre el clean-room con `gpt-5.6-terra` (conteo 1 → 14): `CRITICAL 0, HIGH 9, MEDIUM 5, LOW 0`. Registrada en `3b78979`. | H11, H12, H13 |
+| D7. Corrección, ronda 1 | OK | | `ec8833f`: dominios de `PROP-01` y `PROP-03`, todos los largos de PASAPORTE, el Documento como par en «Datos de la Persona», mutaciones de `PROP-04` en `PROP-05`, verificaciones de `charset`, del `500` sin datos y del Identificador de correlación, y `CLR-04` sin garantía concurrente (decisión del cliente). Los 4 MEDIUM de atomicidad se dejan (tope XS). Invalida el análisis y la auditoría: se repiten D4 a D6. | |
+| D8 y D9. Firmas y PR de spec | | | | |
 | E. Pista 2 (E1 a E5) | | | | |
 | F. Push, PR y Gate 2 | | | | |
 
@@ -32,6 +39,12 @@ Documentados en SF-GF, rama `docs/hallazgos-dia-cero-alta-personas` (skill `sfgf
 - **H5. B7 no se puede aplicar en un repo privado de una cuenta Free.** Se resolvió haciendo público el repo.
 - **H6. Con una sola cuenta, la revisión de CODEOWNERS bloquea todos los merges.** GitHub no deja aprobar el PR propio. Cada merge necesita la opción de admin, que también saltea los checks. Es el caso del modo `delegado`.
 - **H7. `/config` no existe en Kiro IDE.** La skill lo pedía sin distinguir cliente; la guía 20 dice «`/config` (CLI) o el panel».
+- **H8. La guía 20 describe mal la creación de una spec en el IDE.** El «+» de *Specs* abre el chat en modo Spec; «Feature» y «Requirements-First» los pregunta Kiro en el chat (documentación de Kiro, *Specs*).
+- **H9. Nadie actualiza `ears_clauses_count` ni `pbt_properties_count`.** `new_feature` los pone en 0 y ningún script los recalcula; `lint_spec` ya cuenta cláusulas y propiedades.
+- **H10. Analyze Requirements rechaza el formato de spec de SF-GF.** Exige encabezados en inglés. El análisis registrado se hizo sobre una copia reformateada, no sobre el `requirements.md` real.
+- **H11. En Kiro IDE 1.7.2 un agente propio delegado no respeta `model` ni `permissions`.** Con workflows habilitados se lanza como corrida de workflow (`agent://…`). Por eso la skill `sfgf-auditar-spec` pasó a la ventana sobre el clean-room (SF-GF `1d98818`).
+- **H12. El clean-room de la receta no incluía `checklist-transversal.md`**, que `requirements.md` enlaza: el auditor lo marcó como faltante (falso positivo MEDIUM). Corregido en SF-GF `1d98818`.
+- **H13. `registrar_auditoria_spec` compara la familia del auditor contra una sola.** La del `wf-coder` o la de `--familia-constructor`, no las dos. La skill compara contra el constructor y el redactor; el script queda sin cambiar.
 
 ## Decisiones del ciclo
 

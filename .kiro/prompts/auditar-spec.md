@@ -4,9 +4,10 @@ y sin clave de API. Hace lo mismo que `sfgf-gatekeeper run --mode spec-only` (la
 con una diferencia: el Gatekeeper arma el clean-room y valida el formato por código; acá el
 aislamiento lo cuidás vos y queda escrito en `auditoria-spec.md` como `ejecutor: kiro`. Si tenés una
 clave de Gemini y querés las garantías del Gatekeeper, usá `docs/07` §2.3 en su lugar.
-**Automatizada**: la skill `sfgf-auditar-spec` (`.kiro/skills/`) hace estos pasos con el sub-agente
-`.kiro/agents/sfgf-auditor-spec.md`, que lleva este mismo prompt, solo puede leer y solo el
-clean-room. Antes de auditar prueba que el aislamiento funcione; si no, vuelve a esta receta.
+**Automatizada**: la skill `sfgf-auditar-spec` (`.kiro/skills/`) hace estos pasos salvo los de la
+sesión del auditor: arma el clean-room, deja el prompt listo, abre la ventana y, con el informe
+guardado, verifica el modelo, cuenta y registra. No usa un sub-agente: en Kiro IDE 1.7.2 un agente
+propio delegado no respetó ni su `model` ni sus `permissions` (ciclo `alta-personas`).
 
 Las preguntas vienen del prompt `04_spec_only_auditor.md` del Gatekeeper (0.4.0). Si el Gatekeeper
 cambia ese prompt, actualizá esta receta.
@@ -23,8 +24,10 @@ cambia ese prompt, actualizá esta receta.
    LIMPIO=$(mktemp -d)
    mkdir -p "$LIMPIO/.kiro"
    cp "$SPEC/requirements.md" "$SPEC/design.md" "$LIMPIO/"
+   cp "$SPEC/checklist-transversal.md" "$LIMPIO/" 2>/dev/null || cp .kiro/spec-templates/checklist-transversal.md "$LIMPIO/"
    cp -r .kiro/steering "$LIMPIO/.kiro/steering"
    ```
+   El checklist va porque `requirements.md` lo enlaza: sin él, el auditor lo marca como faltante.
    No copies `tasks.md`, el progreso, las revisiones internas ni el código.
 2. **Abrí Kiro sobre `$LIMPIO`** como carpeta raíz, en una sesión nueva y con el modelo elegido.
 3. **Pegá el prompt de abajo** y esperá el informe completo.
