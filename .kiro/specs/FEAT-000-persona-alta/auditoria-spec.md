@@ -1,15 +1,15 @@
 # Auditoría spec-only — FEAT-000
 - **Versión auditada**: `1.0.0`
-- **requirements_sha256**: `38c4cb5e8fc3e8ee02382919dcb123aeb4db378b508878a1a87c1d1e34b28b2a`
-- **design_sha256**: `21d80e9120af2ce7c5e96f5a1d5aae0ec13f43f67f7adba2bc97a1dcd7764069`
+- **requirements_sha256**: `e7cbff56e9455dcaf33824ad6c2a11b7733aa80a66aabf929c05b33e7befe090`
+- **design_sha256**: `dbcdc3b18d9b76de0b8d4463102f3f54a12a9ef93abea08f9c4791cf94714df2`
 - **Ejecutor**: `kiro`
 - **Modelo**: `gpt-5.6-terra`
 - **Familia del auditor**: `openai`
 - **Familia del constructor**: `zhipu`
 - **Garantías**: sesión de Kiro: el aislamiento (sesión nueva, solo el contrato y el steering) lo declara quien registra; el tooling no lo puede comprobar
-- **Hallazgos bloqueantes abiertos**: 9
-- **Evidencia**: `auditoria-spec-evidencia.md` (sha256 `4df8b44e0326508d12894a343cd71f0d0d8027dff733560ebb4216d02220daa0`)
-- **Registrado**: 2026-12-11T14:35:17Z por esotomayor-sms
+- **Hallazgos bloqueantes abiertos**: 5
+- **Evidencia**: `auditoria-spec-evidencia.md` (sha256 `e77f24a08deffc4361313e5e437428276a6377f329a82d6d0f15365c162028fd`)
+- **Registrado**: 2026-12-11T15:09:22Z por esotomayor-sms
 
 ## Resumen
-Ronda 1 (ventana sobre el clean-room): 0 CRITICAL, 9 HIGH, 5 MEDIUM. Estrategias PBT más estrechas que sus enunciados, verificaciones faltantes (correlación, charset, 500 sin datos) y garantía concurrente sin prueba determinista.
+Ronda 2 (ventana, con checklist en el clean-room): 0 CRITICAL, 5 HIGH, 4 MEDIUM. Oráculo de PROP-03 sin rama para años > 9999, dominios de PROP-03/04/05 más estrechos que sus enunciados y falla de commit sin contrato transaccional.
