@@ -1,5 +1,5 @@
 # Especificación de Requisitos (`requirements.md`) — `FEAT-000`: Alta de persona
-> **Unidad de Gestión**: `1 Spec == 1 Feature` | **Versión**: `1.2.0` | **Talla**: `XS` (`1 SP`)
+> **Unidad de Gestión**: `1 Spec == 1 Feature` | **Versión**: `1.3.0` | **Talla**: `XS` (`1 SP`)
 > **Estado Gate 1 (Analyze Requirements)**: `PENDIENTE`
 > Antes de analizar y firmar, recorré [`checklist-transversal.md`](./checklist-transversal.md): cada pregunta se cierra con una cláusula, una definición o una exclusión explícita.
 ## 1. Contexto de Negocio y Valor para el Cliente (Preventa & Alcance)
@@ -32,8 +32,9 @@
 - **Mayoría de edad**: Edad ≥ 18. Una `fecha_nacimiento` posterior a Hoy nunca la cumple.
 - **Límite del cuerpo**: `POST /personas` admite como máximo 8.192 bytes crudos. Si `Content-Length` declara más de 8.192 bytes, el Sistema responde `413` antes de leer o procesar el cuerpo. Si el encabezado está ausente, es falso, no es un entero decimal no negativo o declara 8.192 o menos, el Sistema mide los bytes crudos realmente recibidos y responde `413` si superan 8.192; ninguna de esas formas permite superar el límite real. Un `413` no persiste cambios ni refleja cuerpo, query ni encabezados.
 - **Headers no consumidos**: los headers distintos de `Content-Type` y `X-Correlation-ID` no son payload de aplicación y se ignoran según HTTP. Solo se valida `Content-Type`; el `X-Correlation-ID` recibido se ignora y nunca se refleja.
+- **Claves JSON repetidas**: un objeto JSON con cualquier clave repetida es Entrada inválida y responde `422 ENTRADA_INVALIDA`; el parser detecta duplicados antes de Pydantic.
 - **Entrada inválida**: cualquiera de estas condiciones:
-  1. el cuerpo no es JSON válido, no es un objeto JSON, falta algún campo obligatorio, sobra algún campo no declarado o algún campo presente incumple §1.1 (la ausencia de `email`, que es opcional, no es inválida);
+  1. el cuerpo no es JSON válido, tiene claves repetidas, no es un objeto JSON, falta algún campo obligatorio, sobra algún campo no declarado o algún campo presente incumple §1.1 (la ausencia de `email`, que es opcional, no es inválida);
   2. el `Content-Type` está ausente o no es `application/json` (se admiten parámetros como `charset=utf-8`);
   3. la petición trae algún parámetro de query;
   4. la Persona no cumple la Mayoría de edad.
@@ -45,15 +46,21 @@
 ### Requisito 1 (`REQ-01`): Alta de una Persona
 **Historia de Usuario**: Como Cliente de la API, quiero dar de alta una Persona con sus datos validados, para que la mesa de entradas no registre Documentos repetidos ni datos inválidos.
 #### Criterios de Aceptación (EARS)
-- **`REQ-01.1` (Event-Driven)**: `WHEN el Cliente de la API envía POST /personas con una Entrada de Alta válida cuyo Documento no está registrado, THE Sistema SHALL persistir una Persona nueva y responder 201 con un cuerpo JSON que contiene id (UUID v4 generado por el servidor, en forma canónica de 36 caracteres en minúsculas) y los campos nombre, apellido, tipo_documento, numero_documento, fecha_nacimiento y email (null si no se informó) con los valores recibidos.`
-- **`REQ-01.2` (Unwanted Behavior)**: `IF la Entrada de Alta es válida y ya existe una Persona con el mismo Documento (mismo tipo_documento y mismo numero_documento), THEN THE Sistema SHALL responder 409 con un ProblemDetails de code DOCUMENTO_DUPLICADO y no persistir ningún cambio.`
-- **`REQ-01.3` (Unwanted Behavior)**: `IF la petición a POST /personas es una Entrada inválida (§1.1), THEN THE Sistema SHALL responder 422 con un ProblemDetails de code ENTRADA_INVALIDA, sin persistir ningún cambio y sin incluir en la respuesta ningún valor ni clave de la entrada recibida.`
-- **`REQ-01.4` (Ubiquitous)**: `THE Sistema SHALL excluir los Datos de la Persona de todo registro de log que emita y de todo cuerpo y encabezado de las respuestas de error.`
+- **`REQ-01.1` (Event-Driven)**: `WHEN el Cliente de la API envía POST /personas con una Entrada de Alta válida cuyo Documento no está registrado, THE Sistema SHALL persistir exactamente una Persona nueva con los valores recibidos.`
+- **`REQ-01.2` (Event-Driven)**: `WHEN el Cliente de la API envía POST /personas con una Entrada de Alta válida cuyo Documento no está registrado, THE Sistema SHALL responder 201 con id UUID v4 canónico y los campos nombre, apellido, tipo_documento, numero_documento, fecha_nacimiento y email.`
+- **`REQ-01.3` (Unwanted Behavior)**: `IF la Entrada de Alta es válida y ya existe una Persona con el mismo Documento, THEN THE Sistema SHALL responder 409 con code DOCUMENTO_DUPLICADO.`
+- **`REQ-01.4` (Unwanted Behavior)**: `IF la Entrada de Alta es válida y ya existe una Persona con el mismo Documento, THEN THE Sistema SHALL no persistir ningún cambio.`
+- **`REQ-01.5` (Unwanted Behavior)**: `IF la petición a POST /personas es una Entrada inválida, THEN THE Sistema SHALL responder 422 con code ENTRADA_INVALIDA.`
+- **`REQ-01.6` (Unwanted Behavior)**: `IF la petición a POST /personas es una Entrada inválida, THEN THE Sistema SHALL no persistir ningún cambio.`
+- **`REQ-01.7` (Unwanted Behavior)**: `IF la petición a POST /personas es una Entrada inválida, THEN THE Sistema SHALL no incluir valores ni claves de la entrada recibida en la respuesta.`
+- **`REQ-01.8` (Ubiquitous)**: `THE Sistema SHALL excluir los Datos de la Persona de todo registro de log que emita.`
+- **`REQ-01.9` (Ubiquitous)**: `THE Sistema SHALL excluir los Datos de la Persona de todo cuerpo de respuesta de error.`
+- **`REQ-01.10` (Ubiquitous)**: `THE Sistema SHALL excluir los Datos de la Persona de todo encabezado de respuesta de error.`
 ---
 ## 3. Requisitos No Funcionales y de Seguridad Específicos de la Feature (`NFR`)
 - Autorización y rendimiento no tienen cláusula propia en esta Feature: la autenticación está fuera del ensayo y el p95 queda fuera de alcance (§1).
 - La exclusión de los Datos de la Persona (`REQ-01.4`) y la no reflexión de la entrada (`REQ-01.3`) cubren la política de PII y de manejo seguro de errores de `security-policies.md`.
-- **Precedencia de respuestas** de `POST /personas` (gana la primera que aplica): límite de cuerpo excedido (`413`) → ruta o método inexistente (`404` / `405`) → Entrada inválida por las condiciones 1 a 3 de §1.1 (`422`) → Mayoría de edad (`422`) → Documento duplicado (`409`) → `201`. Una falla inesperada (p. ej. de persistencia) responde `500 ERROR_INTERNO` sin dejar nada persistido.
+- **Precedencia de respuestas** de `POST /personas` (gana la primera que aplica): límite de cuerpo excedido (`413`, global antes de enrutar) → ruta o método inexistente (`404` / `405`) → Entrada inválida por las condiciones 1 a 3 de §1.1 (`422`) → Mayoría de edad (`422`) → Documento duplicado (`409`) → `201`. Una falla inesperada (p. ej. de persistencia) responde `500 ERROR_INTERNO` sin dejar nada persistido.
 ---
 ## 4. Registro de Clarificaciones (Analyze Requirements & Taller Cliente)
 > Las decisiones las propuso el Spec Architect al redactar y el cliente las aceptó el 2026-12-11 (modo delegado del Gate 1).

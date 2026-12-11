@@ -47,3 +47,5 @@
 - [ ] **Task 4.2**: Ejecutar la verificación integral de calidad local y `lint_spec --cierre`; recién entonces actualizar `feature-meta.yaml` a `INDEPENDENT_VALIDATION`
   - **Comando**: `uv run ruff check . && uv run ruff format --check . && uv run mypy src && uv run python -m scripts.sfgf.lint_spec --feature FEAT-000 --cierre && uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85`
   - **Dependencias**: Task 4.1
+
+> **Trazabilidad v1.3.0**: las tareas de pruebas deben marcar `REQ-01.1` a `REQ-01.10` según la cláusula atómica que verifican; `PROP-01` cubre `.1-.2`, `PROP-02` `.3-.4`, `PROP-03` `.5-.6`, `PROP-04` `.5-.7` y `PROP-05` `.8-.10`.
