@@ -1,0 +1,11 @@
+# Firmas invalidadas al abrir una nueva versión de la spec.
+previous_spec_version: 1.6.0
+change_request_reason: 'Change Request: Content-Type, Uvicorn y email autorizados.'
+gate_1_spec_signoff:
+  client_approved: False
+  client_approver: ''
+  client_approved_at: None
+  architect_approved: False
+  architect_approver: ''
+  architect_approved_at: None
+  mode: None

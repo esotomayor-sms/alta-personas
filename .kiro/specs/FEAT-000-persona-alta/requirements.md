@@ -1,5 +1,5 @@
 # Especificación de Requisitos (`requirements.md`) — `FEAT-000`: Alta de persona
-> **Unidad de Gestión**: `1 Spec == 1 Feature` | **Versión**: `1.6.0` | **Talla**: `XS` (`1 SP`)
+> **Unidad de Gestión**: `1 Spec == 1 Feature` | **Versión**: `1.7.0` | **Talla**: `XS` (`1 SP`)
 > **Estado Gate 1 (Analyze Requirements)**: `PENDIENTE`
 > Antes de analizar y firmar, recorré [`checklist-transversal.md`](./checklist-transversal.md): cada pregunta se cierra con una cláusula, una definición o una exclusión explícita.
 ## 1. Contexto de Negocio y Valor para el Cliente (Preventa & Alcance)
@@ -24,7 +24,7 @@
 | `tipo_documento` | Sí | string | Exactamente `DNI` o `PASAPORTE` (sensible a mayúsculas). |
 | `numero_documento` | Sí | string | Si `tipo_documento = DNI`: `[1-9][0-9]{6,7}` (dígitos ASCII, sin cero inicial). Si `tipo_documento = PASAPORTE`: `[A-Z0-9]{6,9}` (ASCII en mayúsculas). Sin normalización: la forma recibida es la canónica. |
 | `fecha_nacimiento` | Sí | string | `[0-9]{4}-[0-9]{2}-[0-9]{2}` que sea una fecha de calendario válida, mayor o igual a `1900-01-01`. |
-| `email` | No | string o `null` | Ausente o `null` equivalen a «sin email». Si es string: hasta 254 code points y `[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\.[A-Za-z0-9-]{1,63})+`. Se guarda tal cual. No es único. |
+| `email` | No | string o `null` | Ausente equivale a «sin email». Si está presente debe ser string (null es inválido), de hasta 254 code points y cumplir `re.fullmatch(r"\A[^@\s]+@[^@\s]+\Z", valor)`; exige una arroba, partes no vacías y sin espacios. Se guarda tal cual. No es único. |
 
 - **Tipos estrictos**: no hay coerción. Un número, booleano, lista u objeto donde se espera string es inválido (p. ej. `numero_documento: 12345678`).
 - **Hoy**: la fecha `Clock.now().astimezone(UTC).date()`. El reloj es inyectable; el dominio nunca llama a `date.today()` ni a `datetime.now()`.
@@ -35,7 +35,7 @@
 - **Claves JSON repetidas**: un objeto JSON con cualquier clave repetida es Entrada inválida y responde `422 ENTRADA_INVALIDA`; el parser detecta duplicados antes de Pydantic.
 - **Entrada inválida**: cualquiera de estas condiciones:
   1. el cuerpo no es JSON válido, tiene claves repetidas, no es un objeto JSON, falta algún campo obligatorio, sobra algún campo no declarado o algún campo presente incumple §1.1 (la ausencia de `email`, que es opcional, no es inválida);
-  2. el `Content-Type` está ausente o no es `application/json` (se admiten parámetros como `charset=utf-8`);
+  2. el `Content-Type` está ausente o no es `application/json` (se parsea como media type HTTP de máximo 256 bytes; `application/json` se compara sin distinción de mayúsculas; parámetros sintácticamente válidos se ignoran);
   3. la petición trae algún parámetro de query;
   4. la Persona no cumple la Mayoría de edad.
 - **Datos de la Persona**: los valores recibidos o guardados de `nombre`, `apellido`, el Documento, `fecha_nacimiento` y `email`. El Documento es el par `tipo_documento` y `numero_documento`: `tipo_documento` solo (`DNI` o `PASAPORTE`) no identifica a nadie y no es un Dato de la Persona por sí mismo, así que un Documento se considera expuesto cuando aparece su `numero_documento`.
