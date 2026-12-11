@@ -1,9 +1,9 @@
 # Análisis de requisitos — FEAT-000
-- **Versión analizada**: `1.2.0`
-- **requirements_sha256**: `39b9df570a506c673d694362e835bce22af5272d312f15c8f62abafa8076ba95`
+- **Versión analizada**: `1.3.0`
+- **requirements_sha256**: `14e248b6a551741df1190204f2a6eccc433b451a5a8119ff1e470fd2415bd625`
 - **Fuente**: Analyze Requirements reatestiguado por usuario autorizado
 - **Hallazgos abiertos**: 0
-- **Registrado**: 2026-12-11T21:03:24Z por esotomayor-sms
+- **Registrado**: 2026-12-11T21:10:48Z por esotomayor-sms
 
 ## Resumen
-Revisión de requisitos de la versión 1.2.0 autorizada por el único aprobador del ciclo; incorpora el límite de cuerpo y el alcance explícito de headers, sin hallazgos abiertos.
+Revisión autorizada v1.3.0: claves repetidas, límite global, títulos y cláusulas atómicas incorporados.
