@@ -1,5 +1,5 @@
 # Especificación de Requisitos (`requirements.md`) — `FEAT-000`: Alta de persona
-> **Unidad de Gestión**: `1 Spec == 1 Feature` | **Versión**: `1.8.0` | **Talla**: `XS` (`1 SP`)
+> **Unidad de Gestión**: `1 Spec == 1 Feature` | **Versión**: `1.9.0` | **Talla**: `XS` (`1 SP`)
 > **Estado Gate 1 (Analyze Requirements)**: `PENDIENTE`
 > Antes de analizar y firmar, recorré [`checklist-transversal.md`](./checklist-transversal.md): cada pregunta se cierra con una cláusula, una definición o una exclusión explícita.
 ## 1. Contexto de Negocio y Valor para el Cliente (Preventa & Alcance)
