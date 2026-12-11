@@ -1,6 +1,6 @@
 ---
 feature_id: "FEAT-000"
-spec_version: "1.1.0"
+spec_version: "1.2.0"
 updated_at: "2026-12-11T20:30:58Z"
 updated_by: "update_progress"
 ---
@@ -27,11 +27,12 @@ updated_by: "update_progress"
 <!-- sfgf:generated:start -->
 - **Estado**: `SPECIFYING`
 - **Tareas**: 0/8 tareas
-- **Último commit**: `bfea718`
+- **Último commit**: `090b53b`
 - **Tests**: 0/0 OK
 - **Gate 2**: intento 0 — `PENDING`
-- **Actualizado**: 2026-12-11T20:49:45+00:00
+- **Actualizado**: 2026-12-11T21:02:21+00:00
 <!-- sfgf:generated:end -->
+
 
 
 
