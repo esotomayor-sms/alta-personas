@@ -1,38 +1,43 @@
 # Informe de auditoría independiente de especificaciones — FEAT-000
 
-## Resumen
+- **severidad:** `MEDIUM`  
+  **cláusula o propiedad afectada:** `REQ-01.1`  
+  **qué dice el texto:** Bajo un único disparador exige persistir una Persona nueva, responder `201`, devolver una estructura con siete claves, generar un UUID v4 canónico y conservar todos los valores recibidos. Son varias postcondiciones observables en la misma cláusula.  
+  **cómo corregirlo:** Separar la creación/persistencia, el estado `201`, el contrato del cuerpo y la generación/formato del identificador en cláusulas EARS con identificadores propios y una postcondición observable por cláusula.
 
-Se recorrieron en orden `requirements.md` §§1–5, `design.md` §§1–5, las propiedades `PROP-01` a `PROP-05` y todas las políticas de `.kiro/steering/`. Las exclusiones explícitas cierran autenticación, autorización por objeto, idempotencia, límite de cuerpo y garantías de concurrencia del ensayo. La especificación no está lista para firma: hay dos contradicciones con resultados HTTP distintos y tres vacíos de verificación o seguridad.
+- **severidad:** `MEDIUM`  
+  **cláusula o propiedad afectada:** `REQ-01.2`  
+  **qué dice el texto:** La cláusula combina dos precondiciones verificables (entrada válida y Documento existente) y tres resultados independientes: `409`, `code = DOCUMENTO_DUPLICADO` y ausencia de cambios persistidos.  
+  **cómo corregirlo:** Mantener una cláusula para la selección del rechazo por duplicado y dividir el código ProblemDetails y la ausencia de mutación en cláusulas o verificaciones explícitas separadas.
 
-## Hallazgos
+- **severidad:** `MEDIUM`  
+  **cláusula o propiedad afectada:** `REQ-01.3`  
+  **qué dice el texto:** Para una Entrada inválida exige a la vez `422`, `code = ENTRADA_INVALIDA`, ninguna persistencia y que no aparezca ningún valor ni clave recibidos en la respuesta. Cada efecto requiere evidencia distinta.  
+  **cómo corregirlo:** Descomponer el rechazo, el contrato de ProblemDetails, la inmutabilidad y la no reflexión en cláusulas EARS atómicas. Referenciar la definición de Entrada inválida desde cada una para conservar la misma condición.
 
-- **severidad**: `CRITICAL`
-  **cláusula o propiedad afectada**: `requirements.md` §1.1, definición «Entrada inválida», punto 1; tabla de `email`; `REQ-01.1`.
-  **qué dice el texto**: La tabla declara que `email` es opcional y que su ausencia equivale a «sin email», mientras que la definición de Entrada inválida dice que el cuerpo es inválido si «falta ... algún campo», sin limitarlo a los obligatorios. Para el mismo `POST /personas` con todos los campos requeridos válidos y sin `email`, `REQ-01.1` ordena un `201` con `email: null`, pero la definición literal ordena `422 ENTRADA_INVALIDA`.
-  **cómo corregirlo**: Cambiar «falta ... algún campo» por «falta algún campo obligatorio» y conservar una prueba explícita de Alta sin `email` que espere `201` y `email: null`.
+- **severidad:** `MEDIUM`  
+  **cláusula o propiedad afectada:** `REQ-01.4`  
+  **qué dice el texto:** En una sola cláusula prohíbe los Datos de la Persona tanto en todos los logs como en cuerpos y encabezados de todas las respuestas de error. Logs, cuerpos y encabezados son canales de observación distintos.  
+  **cómo corregirlo:** Crear una cláusula para registros de log y otra para respuestas de error; si se conserva la segunda, separar cuerpo y encabezados o declarar una verificación compuesta que los cubra expresamente.
 
-- **severidad**: `CRITICAL`
-  **cláusula o propiedad afectada**: `requirements.md` §3, precedencia de respuestas; `design.md` §3.1, `RepositorioPersonasSQL.agregar` y límite transaccional.
-  **qué dice el texto**: Requisitos exige `500 ERROR_INTERNO` ante una falla inesperada de persistencia. El diseño, en cambio, convierte cualquier `IntegrityError` de `flush` en `DocumentoDuplicadoError` (`409`). Esas condiciones se solapan: una colisión de la PK `id` o cualquier violación de integridad distinta de `uq_personas_documento` es una falla inesperada de persistencia, pero el diseño la convierte observablemente en `409 DOCUMENTO_DUPLICADO`. Que una colisión de UUID sea «despreciable» no define ni elimina el desenlace.
-  **cómo corregirlo**: Traducir a `DocumentoDuplicadoError` solamente la violación de la restricción nombrada `uq_personas_documento`; propagar toda otra `IntegrityError` al handler genérico para obtener `500 ERROR_INTERNO`, con rollback. Declarar y probar ambos caminos sin incluir mensajes de la excepción en respuesta o logs.
+- **severidad:** `MEDIUM`  
+  **cláusula o propiedad afectada:** `requirements.md` §3, «Precedencia de respuestas de `POST /personas`»  
+  **qué dice el texto:** La regla concentra en una sola oración la selección entre `404`, `405`, dos etapas de `422`, `409`, `201` y el caso `500`. No está expresada como cláusulas EARS atómicas ni identifica los casos de precedencia como requisitos verificables individuales.  
+  **cómo corregirlo:** Convertir la tabla de precedencia en cláusulas identificadas, una por combinación relevante de fallas simultáneas y una por resultado ganador, más una cláusula independiente para el rollback y `500` ante una falla inesperada.
 
-- **severidad**: `HIGH`
-  **cláusula o propiedad afectada**: `design.md` §4, `PROP-05`, estrategia de captura de logs.
-  **qué dice el texto**: El enunciado universal de `PROP-05` declara que revisa registros de «cualquier logger», pero la estrategia solo instala un handler en el logger raíz. Un logger con `propagate=False`, o con su propio handler, no entrega sus `LogRecord` al raíz y queda fuera de la observación. Por tanto la estrategia es más estrecha que el dominio que la propiedad declara y no verifica por completo `REQ-01.4`.
-  **cómo corregirlo**: Capturar los registros de cada logger que la aplicación pueda configurar durante la petición, incluidos los no propagados, o restringir explícitamente la arquitectura para que todos los loggers de la aplicación propaguen al raíz y verificar esa restricción. Mantener la inspección del mensaje formateado, `args` y atributos extra.
+- **severidad:** `HIGH`  
+  **cláusula o propiedad afectada:** `PROP-02`  
+  **qué dice el texto:** El enunciado es universal para «cualquier secuencia de Altas válidas», pero la estrategia sólo genera listas de 1 a 20 elementos y documentos desde un pool de 1 a 4 pares. Es un dominio estrictamente menor que el declarado; no ejercita secuencias más largas ni cardinalidades de documentos distintas.  
+  **cómo corregirlo:** Acotar el enunciado al máximo de 20 Altas y 4 Documentos, o ampliar la estrategia para que el espacio declarado no tenga esos límites. Si se mantiene un límite operativo para el test, declararlo como alcance de la propiedad, no como una invariante universal.
 
-- **severidad**: `HIGH`
-  **cláusula o propiedad afectada**: `design.md` §3.2, configuración `AP_DATABASE_URL`; `design.md` §5, secretos; `.kiro/steering/security-policies.md` §2.4 y defecto recurrente §3.5.
-  **qué dice el texto**: El único rechazo de configuración definido es para un valor que no empiece por `sqlite:`. No se define el resultado para un valor que sí tenga ese prefijo pero que el parser o `create_engine` rechace. En ese camino no hay una cláusula que obligue a sustituir la excepción por un texto fijo y sin el valor, aunque la URL se maneja como `SecretStr` y puede contener credenciales. `hide_parameters=True` protege parámetros SQL, no el texto de los errores de creación o parseo de URL.
-  **cómo corregirlo**: Validar completamente la URL permitida antes de crear el engine y capturar cualquier error de parseo o creación para relanzar un error de arranque fijo, sin encadenamiento ni valor de entrada. Añadir verificaciones con URLs `sqlite:` malformadas y con componentes que parezcan credenciales, comprobando que no aparecen ni en la excepción ni en logs.
+- **severidad:** `HIGH`  
+  **cláusula o propiedad afectada:** `PROP-04`  
+  **qué dice el texto:** El enunciado cubre «cualquier» Entrada inválida por las condiciones 1 a 3 de §1.1, pero la estrategia enumera representantes de familias. Por ejemplo, para exceso de longitud genera 101 code points en vez de todas las longitudes inválidas, y para email genera 255 en vez de todo el dominio de longitudes superiores a 254. El mismo problema aparece en formatos inválidos, tipos y media types: se prueban muestras, no el espacio universal declarado.  
+  **cómo corregirlo:** O bien redefinir la propiedad como cobertura de familias de mutación concretas, o bien construir estrategias complementarias que generen todos los rangos inválidos, alfabetos/formas no admitidos, tipos JSON incorrectos y media types no admitidos que afirma cubrir el enunciado.
 
-- **severidad**: `HIGH`
-  **cláusula o propiedad afectada**: `design.md` §4, `PROP-05`; `requirements.md` `REQ-01.4`.
-  **qué dice el texto**: `REQ-01.4` prohíbe Datos de la Persona en todo cuerpo y encabezado de respuestas de error. `PROP-05` solo afirma la ausencia de datos en las respuestas `409` y `422`; la verificación adicional cubre un `500`, pero no declara una comprobación equivalente para `404` y `405`. Esos errores sí forman parte del contrato (`requirements.md` §1.1 y `design.md` §3.2) y pueden coexistir con Datos de la Persona enviados en query o headers, porque la precedencia hace ganar `404`/`405` antes que el `422` de query.
-  **cómo corregirlo**: Añadir casos de `404` y `405` con marcadores de Datos de la Persona en query y encabezados, y afirmar que ni cuerpo, ni encabezados ni logs los reflejan. Alternativamente, ampliar formalmente `PROP-05` y su estrategia para cubrir todos los códigos de error del catálogo.
+- **severidad:** `HIGH`  
+  **cláusula o propiedad afectada:** `PROP-05`  
+  **qué dice el texto:** Declara cobertura para «cualquier» Alta válida, duplicada, de menor edad o inválida con marcadores, pero las Altas inválidas se restringen a las mutaciones representativas de `PROP-04`. Por transitividad, no cubre todas las entradas inválidas que el enunciado universal promete, incluidos los rangos y formatos inválidos que esa estrategia no genera.  
+  **cómo corregirlo:** Limitar el enunciado a las familias de entradas generadas por `PROP-04`, o ampliar la generación de `PROP-05` para abarcar el mismo dominio completo de entradas inválidas que declara. Mantener marcadores en cada canal de Datos de la Persona que pueda existir para cada familia.
 
-## Conclusión y recomendación
-
-Resolver los dos hallazgos `CRITICAL` antes de fijar los contratos HTTP. Después, ampliar las verificaciones de no reflexión y cerrar el manejo seguro de todos los errores de configuración antes de la firma.
-
-Totales: CRITICAL 2, HIGH 3, MEDIUM 0, LOW 0
+**Total:** `CRITICAL` 0, `HIGH` 3, `MEDIUM` 5, `LOW` 0.
