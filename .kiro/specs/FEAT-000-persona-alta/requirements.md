@@ -1,5 +1,5 @@
 # Especificación de Requisitos (`requirements.md`) — `FEAT-000`: Alta de persona
-> **Unidad de Gestión**: `1 Spec == 1 Feature` | **Versión**: `1.4.0` | **Talla**: `XS` (`1 SP`)
+> **Unidad de Gestión**: `1 Spec == 1 Feature` | **Versión**: `1.5.0` | **Talla**: `XS` (`1 SP`)
 > **Estado Gate 1 (Analyze Requirements)**: `PENDIENTE`
 > Antes de analizar y firmar, recorré [`checklist-transversal.md`](./checklist-transversal.md): cada pregunta se cierra con una cláusula, una definición o una exclusión explícita.
 ## 1. Contexto de Negocio y Valor para el Cliente (Preventa & Alcance)
@@ -56,11 +56,13 @@
 - **`REQ-01.8` (Ubiquitous)**: `THE Sistema SHALL excluir los Datos de la Persona de todo registro de log que emita.`
 - **`REQ-01.9` (Ubiquitous)**: `THE Sistema SHALL excluir los Datos de la Persona de todo cuerpo de respuesta de error.`
 - **`REQ-01.10` (Ubiquitous)**: `THE Sistema SHALL excluir los Datos de la Persona de todo encabezado de respuesta de error.`
+- **`REQ-01.11` (Unwanted Behavior)**: `IF ocurre una falla inesperada después de iniciar el caso de uso, THEN THE Sistema SHALL responder 500 con code ERROR_INTERNO y ProblemDetails seguro con correlation_id.`
+- **`REQ-01.12` (Unwanted Behavior)**: `IF ocurre una falla inesperada después de iniciar el caso de uso, THEN THE Sistema SHALL no persistir ningún cambio.`
 ---
 ## 3. Requisitos No Funcionales y de Seguridad Específicos de la Feature (`NFR`)
 - Autorización y rendimiento no tienen cláusula propia en esta Feature: la autenticación está fuera del ensayo y el p95 queda fuera de alcance (§1).
 - La exclusión de los Datos de la Persona (`REQ-01.4`) y la no reflexión de la entrada (`REQ-01.3`) cubren la política de PII y de manejo seguro de errores de `security-policies.md`.
-- **Precedencia de respuestas** de `POST /personas` (gana la primera que aplica): límite de cuerpo excedido (`413`, global antes de enrutar) → ruta o método inexistente (`404` / `405`) → Entrada inválida por las condiciones 1 a 3 de §1.1 (`422`) → Mayoría de edad (`422`) → Documento duplicado (`409`) → `201`. Una falla inesperada (p. ej. de persistencia) responde `500 ERROR_INTERNO` sin dejar nada persistido.
+- **Precedencia de respuestas** de `POST /personas` (gana la primera que aplica): límite de cuerpo excedido (`413`, global antes de enrutar) → ruta o método inexistente (`404` / `405`) → Entrada inválida por las condiciones 1 a 3 de §1.1 (`422`) → Mayoría de edad (`422`) → Documento duplicado (`409`) → `201`. Una falla inesperada posterior al inicio del caso de uso responde según `REQ-01.11` y `REQ-01.12`.
 ---
 ## 4. Registro de Clarificaciones (Analyze Requirements & Taller Cliente)
 > Las decisiones las propuso el Spec Architect al redactar y el cliente las aceptó el 2026-12-11 (modo delegado del Gate 1).
