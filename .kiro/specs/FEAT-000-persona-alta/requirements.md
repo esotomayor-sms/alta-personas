@@ -1,5 +1,5 @@
 # Especificación de Requisitos (`requirements.md`) — `FEAT-000`: Alta de persona
-> **Unidad de Gestión**: `1 Spec == 1 Feature` | **Versión**: `1.5.0` | **Talla**: `XS` (`1 SP`)
+> **Unidad de Gestión**: `1 Spec == 1 Feature` | **Versión**: `1.6.0` | **Talla**: `XS` (`1 SP`)
 > **Estado Gate 1 (Analyze Requirements)**: `PENDIENTE`
 > Antes de analizar y firmar, recorré [`checklist-transversal.md`](./checklist-transversal.md): cada pregunta se cierra con una cláusula, una definición o una exclusión explícita.
 ## 1. Contexto de Negocio y Valor para el Cliente (Preventa & Alcance)
@@ -79,3 +79,6 @@
 *(Esta misma tabla se utiliza en el Gate 1 para aprobar el alcance y en el Gate 3 durante la Demo UAT con el cliente)*
 - [ ] `REQ-01` (`REQ-01.1`, `REQ-01.2`, `REQ-01.3`) — Validado en UAT
 - [ ] `REQ-01.4` — Verificado por Antigravity Gatekeeper
+
+### Operación segura de logs
+- **`REQ-01.13` (Ubiquitous)**: `THE Sistema SHALL iniciar el servidor ASGI con access log deshabilitado y la telemetría externa deshabilitada o redactada de body, query y headers sensibles; la configuración de despliegue y una prueba operacional verifican esta condición.`

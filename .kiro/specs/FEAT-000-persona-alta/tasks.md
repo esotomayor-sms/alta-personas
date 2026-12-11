@@ -49,3 +49,5 @@
   - **Dependencias**: Task 4.1
 
 > **Trazabilidad v1.3.0**: las tareas de pruebas deben marcar `REQ-01.1` a `REQ-01.10` según la cláusula atómica que verifican; `PROP-01` cubre `.1-.2`, `PROP-02` `.3-.4`, `PROP-03` `.5-.6`, `PROP-04` `.5-.7` y `PROP-05` `.8-.10`.
+
+- [ ] **Task 4.3**: Declarar y probar la configuración operacional ASGI (`--no-access-log` o `access_log=False`) y la telemetría externa sin PII (`REQ-01.13`).

@@ -166,3 +166,6 @@ def obtener_alta_persona(request: Request) -> Iterator[AltaPersona]: ...
 
 ### Trazabilidad de cláusulas atómicas v1.3.0
 `REQ-01.5`, `REQ-01.6` y `REQ-01.7` se verifican por `PROP-03`, `PROP-04` y las pruebas concretas de §4; `REQ-01.11` y `REQ-01.12` se verifican con fallas de agregar y confirmar; `REQ-01.8`, `REQ-01.9` y `REQ-01.10` se verifican por `PROP-05` y las pruebas de logs, cuerpos y encabezados de error. `REQ-01.1` y `REQ-01.2` conservan `PROP-01`; `REQ-01.3` y `REQ-01.4`, `PROP-02`.
+
+### Contrato operacional de logs
+El despliegue ASGI usa `--no-access-log` (o el ajuste equivalente `access_log=False`); toda telemetría externa queda deshabilitada salvo que redacte cuerpo, query y headers sensibles antes de emitir. La prueba operacional inspecciona la configuración de despliegue y fuerza una petición con marcadores en body y query, verificando ausencia en los registros capturados. `REQ-01.8`–`REQ-01.10` se trazan a `PROP-05`; `REQ-01.13` a esa prueba operacional. La matriz vigente es: `PROP-01`→`REQ-01.1-.2`, `PROP-02`→`.3-.4`, `PROP-03`→`.5-.6`, `PROP-04`→`.5-.7`, `PROP-05`→`.8-.10`; fallas de infraestructura→`.11-.12`.
