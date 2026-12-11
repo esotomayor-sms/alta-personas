@@ -1,0 +1,45 @@
+feature_id: FEAT-000
+slug: persona-alta
+title: Alta de persona
+product_wave: 0
+domain: personas
+dependencies: []
+sizing:
+  t_shirt: XS
+  spec_points: 1
+  workflow_variant: requirements-first
+  ears_clauses_count: 4
+  pbt_properties_count: 5
+  waves_count: 4
+lifecycle:
+  status: SPEC_APPROVED
+  spec_version: 1.0.0
+  ears_analysis_clean: true
+  requirements_sha256: df067596c497aace4f727551ac48dd6c68b3c505acb8e21fe8232aad1e20f8c7
+  gate_1_spec_signoff:
+    client_approved: true
+    client_approver: Cliente de prueba (SIMULADO)
+    client_approved_at: '2026-12-11T19:45:23Z'
+    architect_approved: true
+    architect_approver: esotomayor-sms
+    architect_approved_at: '2026-12-11T19:45:24Z'
+    client_delegated_by: esotomayor-sms
+    client_evidence: ensayo del framework, sin cliente real
+    mode: delegado
+  gate_2_antigravity_validation:
+    verdict: PENDING
+    attempts: 0
+    last_evaluated_commit: ''
+    last_report_path: ''
+  gate_3_client_uat:
+    accepted: false
+    accepted_by: ''
+    accepted_at:
+    merged_pr_url: ''
+telemetry:
+  worktree_branch: feat/FEAT-000-persona-alta
+  started_building_at:
+  completed_validation_at:
+  released_at:
+  cycle_time_hours:
+  human_interventions_count: 0
