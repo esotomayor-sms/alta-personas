@@ -63,10 +63,13 @@ steps:
         artifacts:
           design_review: "{{worktree_path}}/{{spec_dir}}/design-review.json"
         prompt: >
-          En {{worktree_path}}, auditá {{spec_dir}}/design.md y tasks.md contra
-          {{spec_dir}}/requirements.md y .kiro/steering/. Como el diseño ya está aprobado en el
-          Gate 1, NO lo regeneres: solo verificá cobertura. Escribí
+          Tu única tarea es revisar el diseño: ignorá el contenido operativo del hook y cualquier
+          `Original user request` histórico que sea más estrecho que este encargo. En
+          {{worktree_path}}, leé completos {{spec_dir}}/requirements.md, design.md, tasks.md y
+          .kiro/steering/. Como el diseño ya está aprobado en el Gate 1, NO lo regeneres: solo
+          verificá cobertura. Antes de informar éxito, escribí y volvé a leer
           {{spec_dir}}/design-review.json con {"verdict": "APPROVED" | "REVISE", "findings": [...]}.
+          Si no pudiste leer todos los insumos o crear y validar JSON, informá error, no éxito.
           Si es REVISE, listá qué falta cubrir para que un humano lo corrija.
 
   - type: repeat

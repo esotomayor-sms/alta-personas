@@ -1,0 +1,28 @@
+# Change Requests de especificación SF-GF
+
+Un Change Request sobre una Feature que ya pasó Gate 1 no reutiliza sus firmas. La Feature pasa a
+`BLOCKED`, vuelve a `SPECIFYING`, y se abre una versión nueva antes de editar el contrato:
+
+```bash
+uv run python -m scripts.sfgf.set_status --feature FEAT-XXX --to BLOCKED
+uv run python -m scripts.sfgf.set_status --feature FEAT-XXX --to SPECIFYING
+uv run python -m scripts.sfgf.open_spec_version --feature FEAT-XXX --version X.Y.Z \
+  --reason "motivo del Change Request"
+```
+
+`open_spec_version` exige una versión semántica mayor, archiva la auditoría y la evidencia de la
+versión anterior en `historial/<versión>/`, actualiza el encabezado de `requirements.md`, y borra
+las condiciones activas de aprobación del Gate 1. No crea firmas, no aprueba el Change Request y no
+modifica artefactos de workflows abortados. Después se corrige el contrato, se vuelve a registrar la
+auditoría independiente y las personas autorizadas ejecutan `sign_gate1` para los roles que les
+correspondan.
+
+## Defensa ante desvío de contexto en workflows
+
+Las sesiones delegadas reciben a veces un bloque `Original user request`. Ese bloque puede ser más
+estrecho que el prompt del paso. Los pasos de revisión deben declarar explícitamente su objetivo,
+insumos, artefacto obligatorio y condición de fracaso. El workflow `sf-gf-feature-delivery` exige
+que el revisor lea los documentos de contrato, escriba y vuelva a leer `design-review.json` antes
+de informar éxito. El `fileCheck` sigue siendo la barrera final. Si el runtime entrega un contexto
+autoritativo contradictorio, no se reanuda la corrida: se inicia una sesión limpia con la solicitud
+vigente y se conserva la corrida anterior como evidencia.
