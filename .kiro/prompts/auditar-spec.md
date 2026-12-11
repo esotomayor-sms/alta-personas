@@ -4,6 +4,10 @@ y sin clave de API. Hace lo mismo que `sfgf-gatekeeper run --mode spec-only` (la
 con una diferencia: el Gatekeeper arma el clean-room y valida el formato por código; acá el
 aislamiento lo cuidás vos y queda escrito en `auditoria-spec.md` como `ejecutor: kiro`. Si tenés una
 clave de Gemini y querés las garantías del Gatekeeper, usá `docs/07` §2.3 en su lugar.
+**Automatizada**: la skill `sfgf-auditar-spec` (`.kiro/skills/`) hace estos pasos con el sub-agente
+`.kiro/agents/sfgf-auditor-spec.md`, que lleva este mismo prompt, solo puede leer y solo el
+clean-room. Antes de auditar prueba que el aislamiento funcione; si no, vuelve a esta receta.
+
 Las preguntas vienen del prompt `04_spec_only_auditor.md` del Gatekeeper (0.4.0). Si el Gatekeeper
 cambia ese prompt, actualizá esta receta.
 ## Antes de empezar
