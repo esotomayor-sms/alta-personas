@@ -36,5 +36,6 @@ Documentados en SF-GF, rama `docs/hallazgos-dia-cero-alta-personas` (skill `sfgf
 ## Decisiones del ciclo
 
 - **Stack.** Python + SQLite, el del framework. En la primera instrucción se pidió Node.js + SQLite; la persona lo reemplazó por el stack por defecto en la misma consigna.
-- **Steering redactado por el agente.** La skill dice que el agente no escribe el steering. En este ciclo la persona lo pidió con datos ficticios y aprobó el contenido antes de escribirlo. Solo se completó `product.md`; `tech.md` y `security-policies.md` quedaron como los genera `init_project`, sin recortes.
+- **Steering redactado por el agente.** La skill dice que el agente no escribe el steering. En este ciclo la persona lo pidió con datos ficticios y aprobó el contenido antes de escribirlo. Solo se completó `product.md`; `tech.md` y `security-policies.md` quedaron como los genera `init_project`.
 - **Repo público.** Para poder aplicar B7 (H5).
+- **Recorte del steering para una Feature XS** (antes de D1). El objetivo del ciclo es probar el Gate 2 completo, y con el steering entero el alta sería talla S (guía 20 §11.1). Se recortó según §11.2: fuera de alcance la autenticación JWT, los roles, BOLA, la idempotencia y la trazabilidad por actor; la unicidad del Documento pasó a ser global. Feature `FEAT-000-persona-alta`, talla XS. Redacta la spec `claude-opus-5.5` (anthropic) y la audita `gpt-5.6-terra` (openai), distintos de la familia del constructor (`glm-5`, zhipu).
