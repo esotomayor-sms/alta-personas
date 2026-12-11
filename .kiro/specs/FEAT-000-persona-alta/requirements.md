@@ -32,7 +32,7 @@
 - **Edad**: años cumplidos a Hoy, `hoy.year - nac.year - ((hoy.month, hoy.day) < (nac.month, nac.day))`. Quien nació un 29 de febrero cumple años el 1 de marzo en los años no bisiestos.
 - **Mayoría de edad**: Edad ≥ 18. Una `fecha_nacimiento` posterior a Hoy nunca la cumple.
 - **Entrada inválida**: cualquiera de estas condiciones:
-  1. el cuerpo no es JSON válido, no es un objeto JSON, o falta, sobra o incumple §1.1 algún campo;
+  1. el cuerpo no es JSON válido, no es un objeto JSON, falta algún campo obligatorio, sobra algún campo no declarado o algún campo presente incumple §1.1 (la ausencia de `email`, que es opcional, no es inválida);
   2. el `Content-Type` está ausente o no es `application/json` (se admiten parámetros como `charset=utf-8`);
   3. la petición trae algún parámetro de query;
   4. la Persona no cumple la Mayoría de edad.
