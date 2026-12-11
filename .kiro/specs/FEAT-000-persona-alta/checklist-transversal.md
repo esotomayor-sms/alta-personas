@@ -14,7 +14,7 @@
 - [x] **Por campo**: tipos estrictos sin coerción, largos, alfabetos, enum cerrado, campos extra y cuerpo no objeto. → R §1.1, `REQ-01.3`.
 - [x] **Query**: cualquier parámetro de query es Entrada inválida (`422`). → R §1.1, `REQ-01.3`.
 - [x] **Tope del cuerpo**: 8.192 bytes crudos; `413` por `Content-Length` superior o por exceso real aun con header ausente, falso o no válido. → R §1.1.
-- [x] **Claves JSON repetidas**: deuda conocida para una versión posterior. El contrato actual no fija su tratamiento ni cambia el comportamiento actual; no se usa como cobertura contractual. → Registro de Change Request v1.2.0.
+- [x] **Claves JSON repetidas**: se rechazan con `422 ENTRADA_INVALIDA`, detectadas antes de Pydantic; cubiertas por `REQ-01.5`–`REQ-01.7` y `PROP-04`. → Registro de Change Request v1.2.0.
 ## 5. Errores y trazabilidad
 - [x] **Formato único**: ProblemDetails con `type`, `title`, `status`, `detail`, `code` y `correlation_id`, incluidos `404`, `405` y `500`. → R §1.1, D §5.
 - [x] **Reflexión**: ningún error refleja valores ni claves recibidos; `title` y `detail` son textos fijos. → `REQ-01.3`, `REQ-01.4`, `PROP-04`, `PROP-05`.
@@ -24,7 +24,7 @@
 - [x] Fuera de alcance del ensayo: sin `X-Idempotency-Key`. Un Alta repetida con el mismo Documento responde `409`, no la respuesta original. → R §1, `REQ-01.2`.
 ## 7. Concurrencia y consistencia
 - [x] **Control optimista**: no aplica; no hay actualizaciones. → `tech.md` §3.4.
-- [x] **Dos Altas simultáneas del mismo Documento**: las resuelve la restricción `UNIQUE`; la prueba con interleaving forzado queda fuera de alcance porque SQLite serializa las escrituras (`CLR-04`). → R §1, D §1.
+- [x] **Dos Altas simultáneas del mismo Documento**: no tienen desenlace contractual; la restricción `UNIQUE` es sólo defensa en profundidad; la prueba con interleaving forzado queda fuera de alcance porque SQLite serializa las escrituras (`CLR-04`). → R §1, D §1.
 - [x] **Falla de persistencia**: `500 ERROR_INTERNO`, un solo `commit` al final y nada persistido. → R §3, D §3.1.
 ## 8. Configuración y secretos
 - [x] **Variables**: `AP_DATABASE_URL` opcional (`SecretStr`, por defecto `sqlite:///./alta_personas.db`); un valor que no empiece por `sqlite:` hace fallar el arranque. `AP_JWT_SECRET` no aplica. → D §3.2.
@@ -35,7 +35,7 @@
 - [x] **Encabezados de versión**: la app no agrega encabezados de versión ni de servidor; el encabezado del servidor ASGI de despliegue queda fuera del código de esta Feature. → D §5.
 - [x] **Listados**: no hay listados. → R §1.
 ## 10. Calidad del contrato
-- [x] **Atomicidad**: 4 cláusulas, cada una con una condición y un resultado. La Mayoría de edad comparte el `422` con el resto de las Entradas inválidas (`CLR-01`).
+- [x] **Atomicidad**: 10 cláusulas, cada una con una condición y un resultado. La Mayoría de edad comparte el `422` con el resto de las Entradas inválidas (`CLR-01`).
 - [x] **Cobertura**: cada cláusula tiene propiedad y tests concretos (D §4, «Verificación de las cláusulas»); cada estrategia cubre el dominio que declara.
 - [x] **Oráculos independientes**: `PROP-02` usa un modelo de Documentos propio y `PROP-03` un umbral de 18 años calculado distinto de la fórmula de producción.
 - [ ] **Antes de firmar**: `lint_spec` pasa; falta registrar el análisis de requisitos con el hash vigente y la auditoría spec-only, y cerrar los `CLR` marcados «Propuesta» con el cliente.

@@ -1,5 +1,5 @@
 # Especificación de Requisitos (`requirements.md`) — `FEAT-000`: Alta de persona
-> **Unidad de Gestión**: `1 Spec == 1 Feature` | **Versión**: `1.3.0` | **Talla**: `XS` (`1 SP`)
+> **Unidad de Gestión**: `1 Spec == 1 Feature` | **Versión**: `1.4.0` | **Talla**: `XS` (`1 SP`)
 > **Estado Gate 1 (Analyze Requirements)**: `PENDIENTE`
 > Antes de analizar y firmar, recorré [`checklist-transversal.md`](./checklist-transversal.md): cada pregunta se cierra con una cláusula, una definición o una exclusión explícita.
 ## 1. Contexto de Negocio y Valor para el Cliente (Preventa & Alcance)
@@ -30,7 +30,7 @@
 - **Hoy**: la fecha `Clock.now().astimezone(UTC).date()`. El reloj es inyectable; el dominio nunca llama a `date.today()` ni a `datetime.now()`.
 - **Edad**: años cumplidos a Hoy, `hoy.year - nac.year - ((hoy.month, hoy.day) < (nac.month, nac.day))`. Quien nació un 29 de febrero cumple años el 1 de marzo en los años no bisiestos.
 - **Mayoría de edad**: Edad ≥ 18. Una `fecha_nacimiento` posterior a Hoy nunca la cumple.
-- **Límite del cuerpo**: `POST /personas` admite como máximo 8.192 bytes crudos. Si `Content-Length` declara más de 8.192 bytes, el Sistema responde `413` antes de leer o procesar el cuerpo. Si el encabezado está ausente, es falso, no es un entero decimal no negativo o declara 8.192 o menos, el Sistema mide los bytes crudos realmente recibidos y responde `413` si superan 8.192; ninguna de esas formas permite superar el límite real. Un `413` no persiste cambios ni refleja cuerpo, query ni encabezados.
+- **Límite del cuerpo**: `POST /personas` admite como máximo 8.192 bytes crudos. Si `Content-Length` declara más de 8.192 bytes, el Sistema responde `413` antes de leer o procesar el cuerpo. Si el encabezado está ausente, es falso o declara 8.192 o menos, el Sistema mide los bytes crudos realmente recibidos y responde `413` si superan 8.192; ninguna de esas formas permite superar el límite real. Los errores de protocolo que el servidor ASGI rechaza antes de crear una petición, incluido un `Content-Length` sintácticamente inválido, quedan fuera del contrato de esta API. Un `413` no persiste cambios ni refleja cuerpo, query ni encabezados.
 - **Headers no consumidos**: los headers distintos de `Content-Type` y `X-Correlation-ID` no son payload de aplicación y se ignoran según HTTP. Solo se valida `Content-Type`; el `X-Correlation-ID` recibido se ignora y nunca se refleja.
 - **Claves JSON repetidas**: un objeto JSON con cualquier clave repetida es Entrada inválida y responde `422 ENTRADA_INVALIDA`; el parser detecta duplicados antes de Pydantic.
 - **Entrada inválida**: cualquiera de estas condiciones:
