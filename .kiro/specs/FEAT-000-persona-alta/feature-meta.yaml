@@ -12,17 +12,20 @@ sizing:
   pbt_properties_count: 5
   waves_count: 4
 lifecycle:
-  status: SPECIFYING
+  status: SPEC_APPROVED
   spec_version: 1.0.0
-  ears_analysis_clean: false
-  requirements_sha256: ''
+  ears_analysis_clean: true
+  requirements_sha256: df067596c497aace4f727551ac48dd6c68b3c505acb8e21fe8232aad1e20f8c7
   gate_1_spec_signoff:
-    client_approved: false
-    client_approver: ''
-    client_approved_at:
-    architect_approved: false
-    architect_approver: ''
-    architect_approved_at:
+    client_approved: true
+    client_approver: Cliente de prueba (SIMULADO)
+    client_approved_at: '2026-12-11T19:45:23Z'
+    architect_approved: true
+    architect_approver: esotomayor-sms
+    architect_approved_at: '2026-12-11T19:45:24Z'
+    client_delegated_by: esotomayor-sms
+    client_evidence: ensayo del framework, sin cliente real
+    mode: delegado
   gate_2_antigravity_validation:
     verdict: PENDING
     attempts: 0

@@ -8,7 +8,7 @@
 ### Product Wave 0
 | Feature | Estado | Talla | SP | Gate 1 | Gate 2 | Gate 3 |
 | :--- | :---: | :---: | :---: | :---: | :--- | :---: |
-| [FEAT-000 persona-alta](./FEAT-000-persona-alta/) | `SPECIFYING` | XS | 1 | — | — | — |
+| [FEAT-000 persona-alta](./FEAT-000-persona-alta/) | `SPEC_APPROVED` | XS | 1 | ✅ | — | — |
 
 ## Grafo de dependencias
 ```mermaid
