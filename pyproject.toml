@@ -42,7 +42,9 @@ gate1_modo = "delegado"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["scripts"]
+# `.kiro/` tiene las specs: ruff 0.17 formatea los bloques ```python de los Markdown, y reformatear
+# `design.md` cambiaría un contrato auditado y firmado.
+extend-exclude = ["scripts", ".kiro"]
 src = ["src"]
 
 [tool.ruff.lint]
