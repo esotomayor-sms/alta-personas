@@ -90,12 +90,17 @@ Abrí la ventana: `kiro -n "$LIMPIO"`. Después pedile a la persona, en este ord
 1. Confiar en el workspace de esa ventana.
 2. Abrir una **sesión nueva** en modo chat (no Spec) y elegir el modelo del auditor en el selector.
 3. Pegar el contenido de `$LIMPIO.prompt.md` (mostrale la ruta) y esperar el informe completo.
-4. Guardar la respuesta **tal cual** en `$LIMPIO.informe.md` (mostrale la ruta), sin editarla.
+4. Guardar la respuesta **tal cual** en `$LIMPIO.informe.md` (mostrale la ruta completa y aclarale que va **al lado** de la carpeta del clean-room, no adentro), sin editarla.
 5. Avisarte. Detenete hasta que avise.
 
 ## Paso 5. Verificar, contar y registrar
 
-1. El informe existe, no está vacío y termina con la línea de totales. Si llegó cortado, no lo registres: informalo y repetí el paso 4.
+1. El informe existe, no está vacío y termina con la línea de totales. Si llegó cortado, no lo registres: informalo y repetí el paso 4. Si no está en `$LIMPIO.informe.md`, buscalo adentro del clean-room (en el ciclo `alta-personas` la sesión del auditor lo guardó ahí) y movelo comprobando que el contenido no cambió:
+
+   ```bash
+   find "$LIMPIO" -name '*.informe.md'
+   sha256sum "$LIMPIO/<archivo>"; mv -n "$LIMPIO/<archivo>" "$LIMPIO.informe.md"; sha256sum "$LIMPIO.informe.md"   # mismo hash
+   ```
 2. El modelo corrió: el conteo del paso 2 tiene que haber subido. Si no subió, pará e informá.
 3. El contrato no cambió desde el commit auditado:
 
@@ -116,7 +121,7 @@ Abrí la ventana: `kiro -n "$LIMPIO"`. Después pedile a la persona, en este ord
 
 ## Si quedan bloqueantes (D7)
 
-Contrastá cada `CRITICAL` y `HIGH` con la spec y presentá una tabla: hallazgo, si es real o falso positivo (con el porqué) y la corrección. Un hallazgo que viene de algo que el clean-room no tenía es un defecto de esta skill: informalo. La corrección la hace **otra sesión que la del auditor**. Cualquier cambio en `requirements.md` o `design.md` invalida el análisis y la auditoría: se repiten `lint_spec`, el análisis (Analyze Requirements y `registrar_analisis`), el commit y esta skill, con un clean-room nuevo y una sesión nueva del auditor. Anotá cuántas rondas hicieron falta.
+Contrastá cada `CRITICAL` y `HIGH` con la spec y presentá una tabla: hallazgo, si es real o falso positivo (con el porqué) y la corrección. Un hallazgo que viene de algo que el clean-room no tenía es un defecto de esta skill: informalo. La corrección la hace **otra sesión que la del auditor**. Qué invalida cada cambio: la auditoría está atada a `requirements.md` y `design.md`, y el análisis solo a `requirements.md`. Un cambio en `design.md` exige repetir `lint_spec`, el commit y esta skill; uno en `requirements.md` exige además repetir el análisis (Analyze Requirements y `registrar_analisis`). Cada ronda usa un clean-room nuevo y una sesión nueva del auditor. Anotá cuántas rondas hicieron falta.
 
 ## Al terminar
 
