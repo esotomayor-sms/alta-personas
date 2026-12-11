@@ -35,7 +35,7 @@
 - [x] **Encabezados de versión**: la app no agrega encabezados de versión ni de servidor; el encabezado del servidor ASGI de despliegue queda fuera del código de esta Feature. → D §5.
 - [x] **Listados**: no hay listados. → R §1.
 ## 10. Calidad del contrato
-- [x] **Atomicidad**: 10 cláusulas, cada una con una condición y un resultado. La Mayoría de edad comparte el `422` con el resto de las Entradas inválidas (`CLR-01`).
+- [x] **Atomicidad**: 13 cláusulas, cada una con una condición y un resultado. La Mayoría de edad comparte el `422` con el resto de las Entradas inválidas (`CLR-01`).
 - [x] **Cobertura**: cada cláusula tiene propiedad y tests concretos (D §4, «Verificación de las cláusulas»); cada estrategia cubre el dominio que declara.
 - [x] **Oráculos independientes**: `PROP-02` usa un modelo de Documentos propio y `PROP-03` un umbral de 18 años calculado distinto de la fórmula de producción.
-- [ ] **Antes de firmar**: `lint_spec` pasa; falta registrar el análisis de requisitos con el hash vigente y la auditoría spec-only, y cerrar los `CLR` marcados «Propuesta» con el cliente.
+- [ ] **Antes de firmar**: `lint_spec` pasa; falta registrar el análisis de requisitos con el hash vigente y la auditoría spec-only, y no quedan CLR propuestos.

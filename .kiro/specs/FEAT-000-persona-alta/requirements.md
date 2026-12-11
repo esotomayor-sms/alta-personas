@@ -1,5 +1,5 @@
 # Especificación de Requisitos (`requirements.md`) — `FEAT-000`: Alta de persona
-> **Unidad de Gestión**: `1 Spec == 1 Feature` | **Versión**: `1.7.0` | **Talla**: `XS` (`1 SP`)
+> **Unidad de Gestión**: `1 Spec == 1 Feature` | **Versión**: `1.8.0` | **Talla**: `XS` (`1 SP`)
 > **Estado Gate 1 (Analyze Requirements)**: `PENDIENTE`
 > Antes de analizar y firmar, recorré [`checklist-transversal.md`](./checklist-transversal.md): cada pregunta se cierra con una cláusula, una definición o una exclusión explícita.
 ## 1. Contexto de Negocio y Valor para el Cliente (Preventa & Alcance)
@@ -24,7 +24,7 @@
 | `tipo_documento` | Sí | string | Exactamente `DNI` o `PASAPORTE` (sensible a mayúsculas). |
 | `numero_documento` | Sí | string | Si `tipo_documento = DNI`: `[1-9][0-9]{6,7}` (dígitos ASCII, sin cero inicial). Si `tipo_documento = PASAPORTE`: `[A-Z0-9]{6,9}` (ASCII en mayúsculas). Sin normalización: la forma recibida es la canónica. |
 | `fecha_nacimiento` | Sí | string | `[0-9]{4}-[0-9]{2}-[0-9]{2}` que sea una fecha de calendario válida, mayor o igual a `1900-01-01`. |
-| `email` | No | string o `null` | Ausente equivale a «sin email». Si está presente debe ser string (null es inválido), de hasta 254 code points y cumplir `re.fullmatch(r"\A[^@\s]+@[^@\s]+\Z", valor)`; exige una arroba, partes no vacías y sin espacios. Se guarda tal cual. No es único. |
+| `email` | No | string | Ausente equivale a «sin email». Si está presente debe ser string (null es inválido), de hasta 254 code points y cumplir `re.fullmatch(r"\A[^@\s]+@[^@\s]+\Z", valor)`; exige una arroba, partes no vacías y sin espacios. Se guarda tal cual. No es único. |
 
 - **Tipos estrictos**: no hay coerción. Un número, booleano, lista u objeto donde se espera string es inválido (p. ej. `numero_documento: 12345678`).
 - **Hoy**: la fecha `Clock.now().astimezone(UTC).date()`. El reloj es inyectable; el dominio nunca llama a `date.today()` ni a `datetime.now()`.
@@ -61,7 +61,7 @@
 ---
 ## 3. Requisitos No Funcionales y de Seguridad Específicos de la Feature (`NFR`)
 - Autorización y rendimiento no tienen cláusula propia en esta Feature: la autenticación está fuera del ensayo y el p95 queda fuera de alcance (§1).
-- La exclusión de los Datos de la Persona (`REQ-01.4`) y la no reflexión de la entrada (`REQ-01.3`) cubren la política de PII y de manejo seguro de errores de `security-policies.md`.
+- La exclusión de los Datos de la Persona (`REQ-01.8`–`REQ-01.10`) y la no reflexión de la entrada (`REQ-01.7`) cubren la política de PII y de manejo seguro de errores de `security-policies.md`.
 - **Precedencia de respuestas** de `POST /personas` (gana la primera que aplica): límite de cuerpo excedido (`413`, global antes de enrutar) → ruta o método inexistente (`404` / `405`) → Entrada inválida por las condiciones 1 a 3 de §1.1 (`422`) → Mayoría de edad (`422`) → Documento duplicado (`409`) → `201`. Una falla inesperada posterior al inicio del caso de uso responde según `REQ-01.11` y `REQ-01.12`.
 ---
 ## 4. Registro de Clarificaciones (Analyze Requirements & Taller Cliente)
@@ -69,11 +69,11 @@
 
 | ID Pregunta | Ambigüedad / Gap Detectado por Kiro | Decisión Acordada con el Cliente | Cláusula EARS Actualizada |
 | :---: | :--- | :--- | :---: |
-| `CLR-01` | ¿Qué código lleva el rechazo por Mayoría de edad: uno propio o el de validación? | Aceptada por el cliente (modo delegado, 2026-12-11): el mismo `422 ENTRADA_INVALIDA` que el resto de las Entradas inválidas, para no superar las 4 cláusulas del ensayo. | `REQ-01.3` |
-| `CLR-02` | ¿En qué zona horaria se calcula Hoy para la Mayoría de edad? | Aceptada por el cliente (modo delegado, 2026-12-11): UTC, la que entrega el `Clock` (`tech.md` §3.3). Entre las 21:00 y las 24:00 de Argentina, Hoy ya es el día siguiente. | `REQ-01.3` |
-| `CLR-03` | ¿Qué formatos de `numero_documento` son válidos y cuál es su forma canónica? | Aceptada por el cliente (modo delegado, 2026-12-11): DNI `[1-9][0-9]{6,7}` y PASAPORTE `[A-Z0-9]{6,9}`, sin normalizar. Al no haber normalización, dos Documentos son iguales solo si son idénticos byte a byte. | `REQ-01.2`, `REQ-01.3` |
+| `CLR-01` | ¿Qué código lleva el rechazo por Mayoría de edad: uno propio o el de validación? | Aceptada por el cliente (modo delegado, 2026-12-11): el mismo `422 ENTRADA_INVALIDA` que el resto de las Entradas inválidas, para no superar las 4 cláusulas del ensayo. | `REQ-01.5` |
+| `CLR-02` | ¿En qué zona horaria se calcula Hoy para la Mayoría de edad? | Aceptada por el cliente (modo delegado, 2026-12-11): UTC, la que entrega el `Clock` (`tech.md` §3.3). Entre las 21:00 y las 24:00 de Argentina, Hoy ya es el día siguiente. | `REQ-01.5` |
+| `CLR-03` | ¿Qué formatos de `numero_documento` son válidos y cuál es su forma canónica? | Aceptada por el cliente (modo delegado, 2026-12-11): DNI `[1-9][0-9]{6,7}` y PASAPORTE `[A-Z0-9]{6,9}`, sin normalizar. Al no haber normalización, dos Documentos son iguales solo si son idénticos byte a byte. | §1.1, `REQ-01.5` |
 | `CLR-04` | ¿Qué pasa con dos Altas simultáneas del mismo Documento? | Aceptada por el cliente (modo delegado, 2026-12-11; revisada tras la auditoría spec-only, ronda 1): el ensayo no declara garantías ante Altas simultáneas. La restricción `UNIQUE (tipo_documento, numero_documento)` queda como defensa en profundidad, sin prueba de carrera (fuera de alcance, §1). | `REQ-01.2` |
-| `CLR-05` | ¿El `422` lista los campos inválidos? | Aceptada por el cliente (modo delegado, 2026-12-11): no. El `detail` es un texto fijo; así no puede reflejar claves extra enviadas por el cliente. | `REQ-01.3` |
+| `CLR-05` | ¿El `422` lista los campos inválidos? | Aceptada por el cliente (modo delegado, 2026-12-11): no. El `detail` es un texto fijo; así no puede reflejar claves extra enviadas por el cliente. | `REQ-01.5` |
 ---
 ## 5. Checklist de Aprobación con el Cliente (Sign-Off Funcional / Demo UAT)
 *(Esta misma tabla se utiliza en el Gate 1 para aprobar el alcance y en el Gate 3 durante la Demo UAT con el cliente)*
@@ -81,4 +81,4 @@
 - [ ] `REQ-01.4` — Verificado por Antigravity Gatekeeper
 
 ### Operación segura de logs
-- **`REQ-01.13` (Ubiquitous)**: `THE Sistema SHALL iniciar el servidor ASGI con access log deshabilitado y la telemetría externa deshabilitada o redactada de body, query y headers sensibles; la configuración de despliegue y una prueba operacional verifican esta condición.`
+- **`REQ-01.13` (Ubiquitous)**: `THE Sistema SHALL iniciar el servidor ASGI con access log deshabilitado y la telemetría externa deshabilitada; no se permite telemetría externa en el ensayo; la configuración de despliegue y una prueba operacional verifican esta condición.`
