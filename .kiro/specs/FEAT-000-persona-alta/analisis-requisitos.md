@@ -1,9 +1,9 @@
 # Análisis de requisitos — FEAT-000
-- **Versión analizada**: `1.7.0`
-- **requirements_sha256**: `5758e92af7f677ee8471da838a25741a03e98adaea4d1fee748f1fb14571e16b`
+- **Versión analizada**: `1.8.0`
+- **requirements_sha256**: `4ce8e459b80a795da473c4710087ce2be9f6c024d56c91bd7b9c54c47fba2176`
 - **Fuente**: Analyze Requirements reatestiguado por usuario autorizado
 - **Hallazgos abiertos**: 0
-- **Registrado**: 2026-12-11T23:39:40Z por esotomayor-sms
+- **Registrado**: 2026-12-11T23:53:27Z por esotomayor-sms
 
 ## Resumen
-Revisión autorizada v1.7.0: Content-Type, email y operación ASGI definidos.
+Revisión autorizada v1.8.0: email, telemetría y trazabilidad corregidos.
