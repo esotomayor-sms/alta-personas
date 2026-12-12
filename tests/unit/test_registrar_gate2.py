@@ -145,6 +145,49 @@ def test_exigir_codigo_evaluado_allows_gate2_history_with_real_git(
     gate2_registro.exigir_codigo_evaluado(evaluated, spec, "FEAT-999")
 
 
+def test_registrar_allows_untracked_task_artifact_with_real_git(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _git(tmp_path, "init", "-q")
+    _git(tmp_path, "config", "user.email", "test@example.invalid")
+    _git(tmp_path, "config", "user.name", "Test User")
+    spec = tmp_path / ".kiro" / "specs" / "FEAT-999-registro"
+    spec.mkdir(parents=True)
+    _write_yaml(
+        spec / "feature-meta.yaml",
+        {
+            "feature_id": "FEAT-999",
+            "lifecycle": {
+                "status": "INDEPENDENT_VALIDATION",
+                "gate_2_antigravity_validation": {
+                    "verdict": "PENDING",
+                    "attempts": 0,
+                    "last_evaluated_commit": "",
+                    "last_report_path": "",
+                },
+            },
+        },
+    )
+    _git(tmp_path, "add", ".")
+    _git(tmp_path, "commit", "-qm", "test: baseline")
+    evaluated = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=tmp_path, text=True
+    ).strip()
+    task = tmp_path / ".agents" / "tasks" / "investigation.md"
+    task.parent.mkdir(parents=True)
+    task.write_text("preserve", encoding="utf-8")
+    report = _report(tmp_path / "report", evaluated)
+    monkeypatch.setattr(gate2_registro, "repo_root", lambda: tmp_path)
+    monkeypatch.setattr(registrar_gate2, "repo_root", lambda: tmp_path)
+
+    registrar_gate2._registrar(_args(report), spec)
+
+    assert task.read_text(encoding="utf-8") == "preserve"
+    assert (
+        spec / "gate2-history" / f"attempt-001-{evaluated}" / "validation-report.json"
+    ).is_file()
+
+
 def test_registrar_archives_only_known_report_files_and_attachments(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

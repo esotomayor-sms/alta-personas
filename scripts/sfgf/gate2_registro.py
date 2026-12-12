@@ -68,34 +68,20 @@ def archivos_de_resultado(spec: Path, feature_id: str) -> set[str]:
     }
 
 
-def _rutas(salida: str, *, estado: bool) -> set[str]:
-    """Rutas de `git diff -z --name-only` o `git status -z --porcelain` (con renombres)."""
-    entradas = [e for e in salida.split("\0") if e]
-    rutas: set[str] = set()
-    i = 0
-    while i < len(entradas):
-        entrada = entradas[i]
-        if not estado:
-            rutas.add(entrada)
-        else:
-            rutas.add(entrada[3:])
-            if entrada[0] in "RC" or entrada[1] in "RC":
-                i += 1
-                if i < len(entradas):
-                    rutas.add(entradas[i])
-        i += 1
-    return rutas
+def _rutas(salida: str) -> set[str]:
+    """Rutas de `git diff -z --name-only`."""
+    return {entrada for entrada in salida.split("\0") if entrada}
 
 
 def cambios_fuera_del_resultado(evaluado: str, spec: Path, permitidos: set[str]) -> list[str]:
-    """Archivos distintos entre el commit evaluado y el árbol actual que no son de resultado."""
+    """Cambios rastreados posteriores al commit evaluado que no son de resultado."""
     diff = _git("diff", "-z", "--name-only", evaluado, "HEAD")
     if diff.returncode != 0:
         raise RegistroError(f"git diff contra {evaluado[:12]} falló: {diff.stderr.strip()[:200]}")
-    estado = _git("status", "-z", "--porcelain", "--untracked-files=all")
-    if estado.returncode != 0:
-        raise RegistroError(f"git status falló: {estado.stderr.strip()[:200]}")
-    tocados = _rutas(diff.stdout, estado=False) | _rutas(estado.stdout, estado=True)
+    arbol = _git("diff", "-z", "--name-only", "HEAD")
+    if arbol.returncode != 0:
+        raise RegistroError(f"git diff contra HEAD falló: {arbol.stderr.strip()[:200]}")
+    tocados = _rutas(diff.stdout) | _rutas(arbol.stdout)
     historial = f"{spec.relative_to(repo_root()).as_posix()}/gate2-history/"
     return sorted(
         ruta for ruta in tocados if ruta not in permitidos and not ruta.startswith(historial)
