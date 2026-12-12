@@ -73,9 +73,7 @@ def _registrar(args: argparse.Namespace, spec: Path) -> None:
     feature = args.feature
     with tempfile.TemporaryDirectory(prefix="sfgf-gate2-") as tmp:
         if args.reporte is not None:
-            ruta = Path(args.reporte)
-            carpeta = ruta.resolve().parent
-            origen = ruta
+            origen = Path(args.reporte)
         else:
             carpeta = _carpeta_del_reporte(args, Path(tmp))
             origen = carpeta / "validation-report.json"
@@ -112,10 +110,17 @@ def _registrar(args: argparse.Namespace, spec: Path) -> None:
                 f"el historial {historial.relative_to(spec)} ya existe: un intento no se sobrescribe"
             )
         # Copiar primero a un directorio temporal evita dejar un archivo parcial en una ruta de
-        # historial inmutable si un anexo no se puede leer durante el archivado.
+        # historial inmutable si un anexo no se puede leer durante el archivado. Solo el reporte
+        # y el subárbol de anexos forman parte del artefacto, nunca otros archivos vecinos.
         with tempfile.TemporaryDirectory(prefix=".gate2-", dir=spec) as temporal_archivo:
             staging = Path(temporal_archivo) / "report"
-            shutil.copytree(carpeta, staging)
+            staging.mkdir()
+            shutil.copy2(origen, staging / "validation-report.json")
+            anexos = origen.parent / "attachments"
+            if anexos.exists():
+                if not anexos.is_dir():
+                    raise RegistroError("`attachments` del artefacto no es un directorio")
+                shutil.copytree(anexos, staging / "attachments")
             (spec / "gate2-history").mkdir(parents=True, exist_ok=True)
             if historial.exists():
                 raise RegistroError(

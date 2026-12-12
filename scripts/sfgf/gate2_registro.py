@@ -87,7 +87,7 @@ def _rutas(salida: str, *, estado: bool) -> set[str]:
     return rutas
 
 
-def cambios_fuera_del_resultado(evaluado: str, permitidos: set[str]) -> list[str]:
+def cambios_fuera_del_resultado(evaluado: str, spec: Path, permitidos: set[str]) -> list[str]:
     """Archivos distintos entre el commit evaluado y el árbol actual que no son de resultado."""
     diff = _git("diff", "-z", "--name-only", evaluado, "HEAD")
     if diff.returncode != 0:
@@ -114,7 +114,7 @@ def exigir_codigo_evaluado(evaluado: str, spec: Path, feature_id: str) -> None:
             f"el commit evaluado {evaluado[:12]} no es ancestro de HEAD: "
             "el reporte es de otro código"
         )
-    ajenos = cambios_fuera_del_resultado(evaluado, archivos_de_resultado(spec, feature_id))
+    ajenos = cambios_fuera_del_resultado(evaluado, spec, archivos_de_resultado(spec, feature_id))
     if ajenos:
         lista = ", ".join(ajenos[:_MAX_MOSTRADOS]) + (
             f" (+{len(ajenos) - _MAX_MOSTRADOS} más)" if len(ajenos) > _MAX_MOSTRADOS else ""

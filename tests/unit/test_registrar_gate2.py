@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -11,7 +12,7 @@ import pytest
 from ruamel.yaml import YAML
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from scripts.sfgf import registrar_gate2
+from scripts.sfgf import gate2_registro, registrar_gate2
 from scripts.sfgf.gate2_registro import RegistroError
 
 
@@ -116,6 +117,48 @@ def test_registrar_rejects_duplicate_commit_and_existing_archive_before_mutation
 
     assert duplicate_meta.read_text(encoding="utf-8") == before
     assert sentinel.read_text(encoding="utf-8") == "preserve"
+
+
+def _git(cwd: Path, *args: str) -> None:
+    subprocess.run(["git", *args], cwd=cwd, capture_output=True, check=True, text=True)
+
+
+def test_exigir_codigo_evaluado_allows_gate2_history_with_real_git(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _git(tmp_path, "init", "-q")
+    _git(tmp_path, "config", "user.email", "test@example.invalid")
+    _git(tmp_path, "config", "user.name", "Test User")
+    spec = tmp_path / ".kiro" / "specs" / "FEAT-999-registro"
+    spec.mkdir(parents=True)
+    _write_yaml(spec / "feature-meta.yaml", {"feature_id": "FEAT-999"})
+    _git(tmp_path, "add", ".")
+    _git(tmp_path, "commit", "-qm", "test: baseline")
+    evaluated = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=tmp_path, text=True
+    ).strip()
+    history = spec / "gate2-history" / f"attempt-001-{evaluated}"
+    history.mkdir(parents=True)
+    (history / "validation-report.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(gate2_registro, "repo_root", lambda: tmp_path)
+
+    gate2_registro.exigir_codigo_evaluado(evaluated, spec, "FEAT-999")
+
+
+def test_registrar_excludes_unscoped_sibling_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spec, _ = _prepare(tmp_path, monkeypatch)
+    commit = "f" * 40
+    report = _report(tmp_path / "report", commit)
+    (report.parent / "unrelated-local-file.txt").write_text("do not archive", encoding="utf-8")
+
+    registrar_gate2._registrar(_args(report), spec)
+
+    archive = spec / "gate2-history" / f"attempt-001-{commit}"
+    assert (archive / "validation-report.json").is_file()
+    assert (archive / "attachments" / "evidence.txt").is_file()
+    assert not (archive / "unrelated-local-file.txt").exists()
 
 
 def test_registrar_approved_result_moves_to_client_showcase(
