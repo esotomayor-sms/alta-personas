@@ -26,13 +26,13 @@ Salida: 0 = registrado, 1 = no se puede registrar, 2 = error de uso.
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
 import tempfile
 from pathlib import Path
 from typing import Any
 
 from .gate2_registro import (
-    ARCHIVOS_DEL_REPORTE,
     GhNoDisponible,
     RegistroError,
     commit_actual,
@@ -111,13 +111,17 @@ def _registrar(args: argparse.Namespace, spec: Path) -> None:
             raise RegistroError(
                 f"el historial {historial.relative_to(spec)} ya existe: un intento no se sobrescribe"
             )
-        historial.mkdir(parents=True)
-        for nombre in ARCHIVOS_DEL_REPORTE:
-            destino = historial / nombre
-            if nombre == "validation-report.json":
-                destino.write_bytes(contenido)
-            elif (carpeta / nombre).is_file():
-                destino.write_bytes((carpeta / nombre).read_bytes())
+        # Copiar primero a un directorio temporal evita dejar un archivo parcial en una ruta de
+        # historial inmutable si un anexo no se puede leer durante el archivado.
+        with tempfile.TemporaryDirectory(prefix=".gate2-", dir=spec) as temporal_archivo:
+            staging = Path(temporal_archivo) / "report"
+            shutil.copytree(carpeta, staging)
+            (spec / "gate2-history").mkdir(parents=True, exist_ok=True)
+            if historial.exists():
+                raise RegistroError(
+                    f"el historial {historial.relative_to(spec)} ya existe: un intento no se sobrescribe"
+                )
+            staging.rename(historial)
         relativa = (historial / "validation-report.json").relative_to(repo_root()).as_posix()
         bloque.update(
             verdict=veredicto,

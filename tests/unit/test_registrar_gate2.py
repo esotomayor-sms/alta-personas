@@ -1,0 +1,130 @@
+"""Spec: SF-GF | Req: historial inmutable de resultados Gate 2."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import pytest
+from ruamel.yaml import YAML
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts.sfgf import registrar_gate2
+from scripts.sfgf.gate2_registro import RegistroError
+
+
+def _write_yaml(path: Path, data: dict[str, object]) -> None:
+    yaml = YAML()
+    with path.open("w", encoding="utf-8") as stream:
+        yaml.dump(data, stream)
+
+
+def _report(directory: Path, commit: str, *, verdict: str = "REJECTED") -> Path:
+    directory.mkdir(parents=True)
+    report = directory / "validation-report.json"
+    report.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.2",
+                "feature_id": "FEAT-999",
+                "evaluated_commit": commit,
+                "timestamp": "2026-12-12T00:00:00Z",
+                "mode": "full",
+                "verdict": verdict,
+                "gatekeeper_version": "test",
+            }
+        ),
+        encoding="utf-8",
+    )
+    attachment = directory / "attachments" / "evidence.txt"
+    attachment.parent.mkdir()
+    attachment.write_text("evidence", encoding="utf-8")
+    return report
+
+
+def _prepare(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
+    spec = tmp_path / ".kiro" / "specs" / "FEAT-999-registro"
+    spec.mkdir(parents=True)
+    meta_path = spec / "feature-meta.yaml"
+    _write_yaml(
+        meta_path,
+        {
+            "feature_id": "FEAT-999",
+            "lifecycle": {
+                "status": "INDEPENDENT_VALIDATION",
+                "gate_2_antigravity_validation": {
+                    "verdict": "PENDING",
+                    "attempts": 0,
+                    "last_evaluated_commit": "",
+                    "last_report_path": "",
+                },
+            },
+        },
+    )
+    monkeypatch.setattr(registrar_gate2, "find_spec", lambda _: spec)
+    monkeypatch.setattr(registrar_gate2, "repo_root", lambda: tmp_path)
+    monkeypatch.setattr(registrar_gate2, "exigir_codigo_evaluado", lambda *_: None)
+    return spec, meta_path
+
+
+def _args(report: Path) -> argparse.Namespace:
+    return argparse.Namespace(feature="FEAT-999", reporte=str(report), run=None, max_attempts=3)
+
+
+def test_registrar_archives_each_attempt_and_optional_attachments(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spec, meta_path = _prepare(tmp_path, monkeypatch)
+    commits = ["a" * 40, "b" * 40, "c" * 40]
+
+    for attempt, commit in enumerate(commits, start=1):
+        registrar_gate2._registrar(_args(_report(tmp_path / f"report-{attempt}", commit)), spec)
+
+    history = spec / "gate2-history"
+    for attempt, commit in enumerate(commits, start=1):
+        archived = history / f"attempt-{attempt:03d}-{commit}"
+        assert (archived / "validation-report.json").is_file()
+        assert (archived / "attachments" / "evidence.txt").read_text(encoding="utf-8") == "evidence"
+    block = registrar_gate2.load_yaml(meta_path)["lifecycle"]["gate_2_antigravity_validation"]
+    assert block["attempts"] == 3
+    assert block["last_report_path"].endswith(f"attempt-003-{commits[-1]}/validation-report.json")
+    assert registrar_gate2.load_yaml(meta_path)["lifecycle"]["status"] == "BLOCKED"
+
+
+def test_registrar_rejects_duplicate_commit_and_existing_archive_before_mutation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spec, meta_path = _prepare(tmp_path, monkeypatch)
+    commit = "d" * 40
+    report = _report(tmp_path / "report", commit)
+    registrar_gate2._registrar(_args(report), spec)
+
+    with pytest.raises(RegistroError, match="ya está registrado"):
+        registrar_gate2._registrar(_args(report), spec)
+
+    duplicate_spec, duplicate_meta = _prepare(tmp_path / "other", monkeypatch)
+    existing = duplicate_spec / "gate2-history" / f"attempt-001-{commit}"
+    existing.mkdir(parents=True)
+    sentinel = existing / "validation-report.json"
+    sentinel.write_text("preserve", encoding="utf-8")
+    before = duplicate_meta.read_text(encoding="utf-8")
+
+    with pytest.raises(RegistroError, match="no se sobrescribe"):
+        registrar_gate2._registrar(_args(report), duplicate_spec)
+
+    assert duplicate_meta.read_text(encoding="utf-8") == before
+    assert sentinel.read_text(encoding="utf-8") == "preserve"
+
+
+def test_registrar_approved_result_moves_to_client_showcase(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spec, meta_path = _prepare(tmp_path, monkeypatch)
+
+    registrar_gate2._registrar(
+        _args(_report(tmp_path / "approved", "e" * 40, verdict="APPROVED")), spec
+    )
+
+    assert registrar_gate2.load_yaml(meta_path)["lifecycle"]["status"] == "CLIENT_SHOWCASE"

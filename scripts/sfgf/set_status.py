@@ -9,6 +9,7 @@ import argparse
 import sys
 
 from .helpers import find_spec, load_yaml, write_yaml
+from .validar_handoff_gate2 import HandoffError, validar as validar_handoff_gate2
 from .validate_metas import release_errors
 
 _PAST_GATE1 = {
@@ -54,6 +55,12 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
+    if actual == "AGENT_BUILDING" and args.to == "INDEPENDENT_VALIDATION":
+        try:
+            validar_handoff_gate2(args.feature)
+        except HandoffError as exc:
+            print(f"error: handoff a Gate 2 inválido: {exc}", file=sys.stderr)
+            return 1
     if args.to in _PAST_GATE1:
         signoff = lifecycle.get("gate_1_spec_signoff") or {}
         if not (signoff.get("client_approved") and signoff.get("architect_approved")):

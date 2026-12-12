@@ -21,7 +21,7 @@ from .helpers import find_spec, load_yaml, repo_root
 
 ARTEFACTO = "gate-report"
 WORKFLOW = "gate.yml"
-ARCHIVOS_DEL_REPORTE = ("validation-report.json", "validation-report.md", "reporte_qa.md")
+ARCHIVOS_DEL_REPORTE = ("validation-report.json",)
 ESQUEMAS_ADMITIDOS = frozenset({"1.2"})
 VEREDICTOS = ("APPROVED", "REJECTED")
 _OBLIGATORIOS = ("schema_version", "feature_id", "evaluated_commit", "timestamp", "mode", "verdict")
@@ -63,7 +63,6 @@ def archivos_de_resultado(spec: Path, feature_id: str) -> set[str]:
     carpeta = spec.relative_to(repo_root()).as_posix()
     return {
         f"{carpeta}/feature-meta.yaml",
-        *(f"{carpeta}/{nombre}" for nombre in ARCHIVOS_DEL_REPORTE),
         ".kiro/specs/_feature-map.md",
         f".kiro/progress/{feature_id}.md",
     }
@@ -97,14 +96,7 @@ def cambios_fuera_del_resultado(evaluado: str, permitidos: set[str]) -> list[str
     if estado.returncode != 0:
         raise RegistroError(f"git status falló: {estado.stderr.strip()[:200]}")
     tocados = _rutas(diff.stdout, estado=False) | _rutas(estado.stdout, estado=True)
-    historial = next(
-        (
-            ruta.removesuffix("/feature-meta.yaml") + "/gate2-history/"
-            for ruta in permitidos
-            if ruta.endswith("/feature-meta.yaml")
-        ),
-        "",
-    )
+    historial = f"{spec.relative_to(repo_root()).as_posix()}/gate2-history/"
     return sorted(
         ruta for ruta in tocados if ruta not in permitidos and not ruta.startswith(historial)
     )

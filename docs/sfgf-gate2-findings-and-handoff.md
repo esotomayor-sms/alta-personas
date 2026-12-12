@@ -27,8 +27,11 @@ Ejecutar antes de cambiar a `INDEPENDENT_VALIDATION`:
 uv run python -m scripts.sfgf.validar_handoff_gate2 --feature FEAT-XXX
 ```
 
-El comando falla cerrado si falta la excepción, un finding abierto no fue registrado o un
-`CRITICAL` sigue abierto. El workflow invoca este control en el handoff.
+El comando falla cerrado si falta la excepción, un finding abierto no fue registrado **una sola
+vez**, el ID, origen, severidad o evidencia no coincide con `internal-code-review.json`, o un
+`CRITICAL` sigue abierto. `set_status --to INDEPENDENT_VALIDATION` ejecuta el mismo control, así
+que no se puede eludir el handoff invocándolo fuera del workflow. El workflow conserva además el
+comando explícito antes de la transición para que el motivo del bloqueo quede visible.
 
 ## Política por severidad
 
