@@ -27,11 +27,14 @@ updated_by: "update_progress"
 <!-- sfgf:generated:start -->
 - **Estado**: `AGENT_BUILDING`
 - **Tareas**: 0/9 tareas
-- **Último commit**: `9a29336`
+- **Último commit**: `b0ca0ae`
 - **Tests**: 0/0 OK
 - **Gate 2**: intento 0 — `PENDING`
-- **Actualizado**: 2026-12-12T02:59:58+00:00
+- **Actualizado**: 2026-12-12T03:20:22+00:00
 <!-- sfgf:generated:end -->
+
+
+
 
 
 
@@ -70,6 +73,7 @@ Feature lista para Gate 2. Ejecutar verificación de calidad final y pasar a `IN
 ## 7. Bitácora (últimas 10 entradas)
 | Fecha y hora (UTC) | Wave | Autor | Entrada |
 | :---: | :---: | :--- | :--- |
+| 2026-12-12T03:20:00Z | 4 | Kiro | PBTs implementados: PROP-01 a PROP-05 con Hypothesis. 56 tests pasan, 86.80% cobertura. Commit b0ca0ae. |
 | 2026-12-12T03:05:00Z | 4 | Kiro | Wave 4 completada: tests de integración (12/12 pasan), cobertura 87%, ruff y mypy pasan. Feature lista para Gate 2. |
 | 2026-12-12T02:40:00Z | 3 | Kiro | Wave 3 completada: implementación de AltaPersona, RepositorioPersonasSQL y router. Tests unitarios de servicio pasan (7/7). |
 | 2026-12-12T02:22:00Z | 1 | Kiro | Wave 1 completada: kernel, dominio, puertos, DTOs, esquemas, router stub, tabla, repositorio stub, settings, db, middleware, handlers, wiring, app.py y main.py. |
