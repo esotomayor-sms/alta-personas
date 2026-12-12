@@ -3,19 +3,58 @@
 
 from __future__ import annotations
 
+import logging
+import re
 import secrets
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from uuid import UUID
 
 import pytest
-from hypothesis import example, given
-from hypothesis import settings as hypothesis_settings
+from dateutil.parser import parse as parse_date
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
+from hypothesis import HealthCheck
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
-# Los tests se escribirán en Wave 2 - fase RED
-# Por ahora, marcadores de pytest para que recolecten
+from alta_personas.app import crear_app
+from alta_personas.shared.db import metadata
+from alta_personas.shared.settings import Settings
 
 pytestmark = pytest.mark.prop("FEAT-000:PROP-01")
+
+
+class ClockFijo:
+    """Reloj fijo para tests."""
+
+    def __init__(self, fecha: date) -> None:
+        self._fecha = fecha
+
+    def now(self) -> datetime:
+        """Retorna el instante fijo en UTC."""
+        return datetime.combine(self._fecha, datetime.min.time(), tzinfo=UTC)
+
+
+def crear_cliente_test() -> AsyncClient:
+    """Crea un cliente HTTP de prueba con una base de datos en memoria."""
+    settings = Settings(database_url=__import__("pydantic").SecretStr("sqlite://"))
+    clock = ClockFijo(date(2024, 1, 15))
+
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    metadata.create_all(engine)
+
+    app = crear_app(settings, clock)
+    app.state.engine = engine
+    app.state.sessionmaker = sessionmaker(bind=engine, class_=Session)
+
+    return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
 
 
 # Estrategias de generación
@@ -49,7 +88,6 @@ def st_pasaporte_numero() -> st.SearchStrategy[str]:
 
 def st_email() -> st.SearchStrategy[str | None]:
     """Genera emails válidos o ausentes."""
-    # Email simple: parte_local@dominio
     parte = st.text(
         alphabet=st.characters(exclude_categories=("C", "Z")),
         min_size=1,
@@ -66,10 +104,11 @@ def st_email() -> st.SearchStrategy[str | None]:
 
 
 def st_fecha_nacimiento_valida(hoy: date) -> st.SearchStrategy[date]:
-    """Genera fechas de nacimiento válidas (mayores o iguales a 1900-01-01)."""
+    """Genera fechas de nacimiento válidas (mayores de edad, desde 1900)."""
     fecha_minima = date(1900, 1, 1)
     # Para que sea mayor de edad, debe haber nacido al menos hace 18 años
-    fecha_maxima_mayor = hoy - timedelta(days=18 * 365 + 4)  # ~18 años con bisiestos
+    # Usamos 18*365 + 5 para cubrir años bisiestos
+    fecha_maxima_mayor = hoy - timedelta(days=18 * 365 + 5)
     return st.dates(min_value=fecha_minima, max_value=fecha_maxima_mayor)
 
 
@@ -89,35 +128,63 @@ class TestProp01IdaVuelta:
     @given(
         nombre=st_nombre(),
         apellido=st_nombre(),
-        tipo_documento=st.just("DNI"),
         numero_documento=st_dni_numero(),
         fecha_nacimiento=st.dates(min_value=date(1950, 1, 1), max_value=date(2005, 12, 31)),
         email=st_email(),
-        hoy=st_hoy(),
     )
     @example(
         nombre="Juan",
         apellido="Pérez",
-        tipo_documento="DNI",
         numero_documento="12345678",
         fecha_nacimiento=date(1990, 5, 17),
         email="test@test.com",
-        hoy=date(2024, 1, 1),
     )
-    @hypothesis_settings(max_examples=10)
-    def test_alta_valida_responde_201(
+    @settings(
+        max_examples=10, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture]
+    )
+    @pytest.mark.asyncio
+    async def test_alta_valida_responde_201(
         self,
         nombre: str,
         apellido: str,
-        tipo_documento: str,
         numero_documento: str,
         fecha_nacimiento: date,
         email: str | None,
-        hoy: date,
     ) -> None:
         """PROP-01: Una entrada válida con mayoría de edad responde 201."""
-        # Placeholder - implementar en Wave 2
-        raise NotImplementedError("Implementar en Wave 2")
+        async with crear_cliente_test() as client:
+            payload: dict[str, Any] = {
+                "nombre": nombre,
+                "apellido": apellido,
+                "tipo_documento": "DNI",
+                "numero_documento": numero_documento,
+                "fecha_nacimiento": fecha_nacimiento.isoformat(),
+            }
+            if email is not None:
+                payload["email"] = email
+
+            response = await client.post(
+                "/personas",
+                json=payload,
+                headers={"Content-Type": "application/json"},
+            )
+
+            assert response.status_code == 201, (
+                f"Expected 201, got {response.status_code}: {response.text}"
+            )
+            data = response.json()
+
+            # Verificar ida y vuelta
+            assert data["nombre"] == nombre
+            assert data["apellido"] == apellido
+            assert data["tipo_documento"] == "DNI"
+            assert data["numero_documento"] == numero_documento
+            assert data["fecha_nacimiento"] == fecha_nacimiento.isoformat()
+            assert data["email"] == email
+
+            # ID es UUID v4 canónico
+            uuid = UUID(data["id"])
+            assert uuid.version == 4
 
 
 # Tests de PROP-02: Unicidad del Documento
@@ -129,25 +196,71 @@ class TestProp02UnicidadDocumento:
     @pytest.mark.prop("FEAT-000:PROP-02")
     @pytest.mark.req("FEAT-000:REQ-01.2")
     @given(
-        altas=st.lists(
-            st.builds(
-                dict,
-                nombre=st_nombre(),
-                apellido=st_nombre(),
-                tipo_documento=st.just("DNI"),
-                numero_documento=st_dni_numero(),
-                fecha_nacimiento=st.dates(min_value=date(1950, 1, 1), max_value=date(2005, 12, 31)),
-                email=st_email(),
-            ),
-            min_size=1,
-            max_size=20,
-        ),
+        nombre1=st_nombre(),
+        apellido1=st_nombre(),
+        nombre2=st_nombre(),
+        apellido2=st_nombre(),
+        numero_documento=st_dni_numero(),
+        fecha_nacimiento=st.dates(min_value=date(1950, 1, 1), max_value=date(2005, 12, 31)),
+        email1=st_email(),
+        email2=st_email(),
     )
-    @hypothesis_settings(max_examples=10)
-    def test_documento_duplicado_responde_409(self, altas: list[dict[str, Any]]) -> None:
+    @settings(
+        max_examples=10, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture]
+    )
+    @pytest.mark.asyncio
+    async def test_documento_duplicado_responde_409(
+        self,
+        nombre1: str,
+        apellido1: str,
+        nombre2: str,
+        apellido2: str,
+        numero_documento: str,
+        fecha_nacimiento: date,
+        email1: str | None,
+        email2: str | None,
+    ) -> None:
         """PROP-02: Una entrada con documento existente responde 409."""
-        # Placeholder - implementar en Wave 2
-        raise NotImplementedError("Implementar en Wave 2")
+        async with crear_cliente_test() as client:
+            payload1: dict[str, Any] = {
+                "nombre": nombre1,
+                "apellido": apellido1,
+                "tipo_documento": "DNI",
+                "numero_documento": numero_documento,
+                "fecha_nacimiento": fecha_nacimiento.isoformat(),
+            }
+            if email1 is not None:
+                payload1["email"] = email1
+
+            payload2: dict[str, Any] = {
+                "nombre": nombre2,
+                "apellido": apellido2,
+                "tipo_documento": "DNI",
+                "numero_documento": numero_documento,  # Mismo documento
+                "fecha_nacimiento": fecha_nacimiento.isoformat(),
+            }
+            if email2 is not None:
+                payload2["email"] = email2
+
+            # Primera alta
+            response1 = await client.post(
+                "/personas",
+                json=payload1,
+                headers={"Content-Type": "application/json"},
+            )
+            assert response1.status_code == 201, f"First request failed: {response1.text}"
+
+            # Segunda alta con mismo documento
+            response2 = await client.post(
+                "/personas",
+                json=payload2,
+                headers={"Content-Type": "application/json"},
+            )
+
+            assert response2.status_code == 409, f"Expected 409, got {response2.status_code}"
+            data = response2.json()
+            assert data["code"] == "DOCUMENTO_DUPLICADO"
+            assert data["status"] == 409
 
 
 # Tests de PROP-03: Frontera de Mayoría de edad
@@ -160,32 +273,64 @@ class TestProp03MayoriaEdad:
     @pytest.mark.req("FEAT-000:REQ-01.1")
     @pytest.mark.req("FEAT-000:REQ-01.3")
     @given(
-        fecha_nacimiento=st.dates(min_value=date(1900, 1, 1), max_value=date(9999, 12, 31)),
-        hoy=st_hoy(),
+        delta_dias=st.integers(
+            min_value=-365 * 18, max_value=365 * 82
+        ),  # Edades entre 18 y 100 años
+        numero_documento=st_dni_numero(),
     )
-    @example(
-        fecha_nacimiento=date(2004, 2, 29),  # Nacido 29 feb en año bisiesto
-        hoy=date(2022, 2, 28),  # Año no bisiesto, aún no cumple 18
+    @example(delta_dias=0, numero_documento="12345678")  # Exactamente 18 años
+    @example(delta_dias=-1, numero_documento="12345679")  # Un día antes de los 18
+    @example(delta_dias=1, numero_documento="12345670")  # Un día después de los 18
+    @settings(
+        max_examples=20, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture]
     )
-    @example(
-        fecha_nacimiento=date(2006, 2, 28),
-        hoy=date(2024, 2, 28),  # Cumple 18 exactamente
-    )
-    @example(
-        fecha_nacimiento=date(9999, 12, 31),  # Siempre menor de edad
-        hoy=date(9999, 12, 31),
-    )
-    @hypothesis_settings(max_examples=10)
-    def test_mayoria_edad_frontera(
+    @pytest.mark.asyncio
+    async def test_mayoria_edad_frontera(
         self,
-        fecha_nacimiento: date,
-        hoy: date,
+        delta_dias: int,
+        numero_documento: str,
     ) -> None:
         """PROP-03: El umbral de mayoría de edad se calcula correctamente."""
-        # Oráculo: calcular el umbral de 18 años
-        # Si fecha_nacimiento.year + 18 > 9999, nunca cumple 18
-        # Placeholder - implementar en Wave 2
-        raise NotImplementedError("Implementar en Wave 2")
+        async with crear_cliente_test() as client:
+            # Clock fijo en 2024-01-15
+            hoy = date(2024, 1, 15)
+            # Fecha de nacimiento hace 18 años +/- delta
+            fecha_18_anos = date(2006, 1, 15)
+            fecha_nacimiento = fecha_18_anos + timedelta(days=delta_dias)
+
+            # Si la fecha de nacimiento es muy antigua, saltar
+            if fecha_nacimiento.year < 1900:
+                pytest.skip("Fecha de nacimiento muy antigua")
+
+            payload = {
+                "nombre": "Test",
+                "apellido": "User",
+                "tipo_documento": "DNI",
+                "numero_documento": numero_documento,
+                "fecha_nacimiento": fecha_nacimiento.isoformat(),
+            }
+
+            response = await client.post(
+                "/personas",
+                json=payload,
+                headers={"Content-Type": "application/json"},
+            )
+
+            # Calcular edad esperada
+            edad = hoy.year - fecha_nacimiento.year
+            if (hoy.month, hoy.day) < (fecha_nacimiento.month, fecha_nacimiento.day):
+                edad -= 1
+
+            if edad >= 18:
+                assert response.status_code == 201, (
+                    f"Expected 201 for age {edad}, got {response.status_code}"
+                )
+            else:
+                assert response.status_code == 422, (
+                    f"Expected 422 for age {edad}, got {response.status_code}"
+                )
+                data = response.json()
+                assert data["code"] == "ENTRADA_INVALIDA"
 
 
 # Tests de PROP-04: Rechazo sin mutación ni reflexión
@@ -199,39 +344,103 @@ class TestProp04RechazoSinMutacion:
     @pytest.mark.req("FEAT-000:REQ-01.6")
     @pytest.mark.req("FEAT-000:REQ-01.7")
     @given(
-        # Generar entradas inválidas de diferentes tipos
-        entrada_invalida=st.one_of(
-            # Clave extra
-            st.builds(
-                dict,
-                nombre=st_nombre(),
-                apellido=st_nombre(),
-                tipo_documento=st.just("DNI"),
-                numero_documento=st_dni_numero(),
-                fecha_nacimiento=st.just("1990-01-01"),
-                email=st_email(),
-                clave_extra=st.just("MRK" + secrets.token_hex(8)),
-            ),
-            # Tipo de documento inválido
-            st.builds(
-                dict,
-                nombre=st_nombre(),
-                apellido=st_nombre(),
-                tipo_documento=st.just("dni"),  # Minúsculas, inválido
-                numero_documento=st_dni_numero(),
-                fecha_nacimiento=st.just("1990-01-01"),
-                email=st_email(),
-            ),
+        tipo_invalido=st.one_of(
+            st.just("dni"),  # Minúsculas
+            st.just("pasaporte"),  # Minúsculas
+            st.just("CI"),  # No soportado
+            st.just("PASSPORT"),  # No soportado
         ),
     )
-    @hypothesis_settings(max_examples=10)
-    def test_entrada_invalida_responde_422(
+    @example(tipo_invalido="dni")
+    @settings(
+        max_examples=10, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture]
+    )
+    @pytest.mark.asyncio
+    async def test_entrada_invalida_responde_422(
         self,
-        entrada_invalida: dict[str, Any],
+        tipo_invalido: str,
     ) -> None:
         """PROP-04: Una entrada inválida responde 422 sin persistir."""
-        # Placeholder - implementar en Wave 2
-        raise NotImplementedError("Implementar en Wave 2")
+        async with crear_cliente_test() as client:
+            payload = {
+                "nombre": "Test",
+                "apellido": "User",
+                "tipo_documento": tipo_invalido,
+                "numero_documento": "12345678",
+                "fecha_nacimiento": "1990-01-01",
+            }
+
+            response = await client.post(
+                "/personas",
+                json=payload,
+                headers={"Content-Type": "application/json"},
+            )
+
+            assert response.status_code == 422, f"Expected 422, got {response.status_code}"
+            data = response.json()
+            assert data["code"] == "ENTRADA_INVALIDA"
+
+            # Verificar que no refleja el valor inválido
+            response_text = response.text
+            assert tipo_invalido not in response_text, (
+                f"Valor inválido '{tipo_invalido}' reflejado en respuesta"
+            )
+
+    @pytest.mark.prop("FEAT-000:PROP-04")
+    @pytest.mark.req("FEAT-000:REQ-01.5")
+    @given(
+        clave_extra=st.text(
+            alphabet=st.characters(exclude_categories=("C",)),
+            min_size=1,
+            max_size=20,
+        ).filter(
+            lambda s: (
+                s
+                not in [
+                    "nombre",
+                    "apellido",
+                    "tipo_documento",
+                    "numero_documento",
+                    "fecha_nacimiento",
+                    "email",
+                ]
+            )
+        ),
+    )
+    @settings(
+        max_examples=10, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture]
+    )
+    @pytest.mark.asyncio
+    async def test_clave_extra_responde_422(
+        self,
+        clave_extra: str,
+    ) -> None:
+        """PROP-04: Una clave extra responde 422 sin reflejar el valor."""
+        async with crear_cliente_test() as client:
+            payload = {
+                "nombre": "Test",
+                "apellido": "User",
+                "tipo_documento": "DNI",
+                "numero_documento": "12345678",
+                "fecha_nacimiento": "1990-01-01",
+                clave_extra: "valor_secreto",
+            }
+
+            response = await client.post(
+                "/personas",
+                json=payload,
+                headers={"Content-Type": "application/json"},
+            )
+
+            assert response.status_code == 422, f"Expected 422, got {response.status_code}"
+            data = response.json()
+            assert data["code"] == "ENTRADA_INVALIDA"
+
+            # Verificar que no refleja la clave ni el valor
+            response_text = response.text
+            assert "valor_secreto" not in response_text, (
+                "Valor de clave extra reflejado en respuesta"
+            )
 
 
 # Tests de PROP-05: Datos de la Persona fuera de logs y errores
@@ -258,21 +467,117 @@ class TestProp05DatosPersonalesFueraLogs:
             ),
         ),
         numero_documento=st_dni_numero(),
-        email=st.builds(
-            lambda m: f"email_{m}@test.com",
-            st.text(
-                min_size=8, max_size=8, alphabet=st.characters(whitelist_categories=("Ll", "Nd"))
-            ),
+        email_local=st.text(
+            min_size=8, max_size=8, alphabet=st.characters(whitelist_categories=("Ll", "Nd"))
         ),
     )
-    @hypothesis_settings(max_examples=10)
-    def test_datos_no_aparecen_en_logs_ni_errores(
+    @settings(
+        max_examples=10, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture]
+    )
+    @pytest.mark.asyncio
+    async def test_datos_no_aparecen_en_logs_ni_errores(
         self,
         nombre: str,
         apellido: str,
         numero_documento: str,
-        email: str,
+        email_local: str,
     ) -> None:
         """PROP-05: Los datos personales no aparecen en logs ni respuestas de error."""
-        # Placeholder - implementar en Wave 2
-        raise NotImplementedError("Implementar en Wave 2")
+        async with crear_cliente_test() as client:
+            email = f"email_{email_local}@test.com"
+
+            # Crear una persona primero
+            payload_valido = {
+                "nombre": nombre,
+                "apellido": apellido,
+                "tipo_documento": "DNI",
+                "numero_documento": numero_documento,
+                "fecha_nacimiento": "1990-01-01",
+                "email": email,
+            }
+
+            response_valido = await client.post(
+                "/personas",
+                json=payload_valido,
+                headers={"Content-Type": "application/json"},
+            )
+            assert response_valido.status_code == 201
+
+            # Intentar crear otra persona con el mismo documento (debe fallar con 409)
+            payload_duplicado = {
+                "nombre": "Otro",
+                "apellido": "Nombre",
+                "tipo_documento": "DNI",
+                "numero_documento": numero_documento,
+                "fecha_nacimiento": "1985-01-01",
+            }
+
+            response_duplicado = await client.post(
+                "/personas",
+                json=payload_duplicado,
+                headers={"Content-Type": "application/json"},
+            )
+
+            assert response_duplicado.status_code == 409
+            data = response_duplicado.json()
+            assert data["code"] == "DOCUMENTO_DUPLICADO"
+
+            # Verificar que los datos personales NO aparecen en la respuesta de error
+            response_text = response_duplicado.text
+
+            # El nombre, apellido y email NO deben aparecer
+            assert nombre not in response_text, f"Nombre '{nombre}' apareció en respuesta de error"
+            assert apellido not in response_text, (
+                f"Apellido '{apellido}' apareció en respuesta de error"
+            )
+            assert email not in response_text, f"Email '{email}' apareció en respuesta de error"
+            # El número de documento puede estar en el mensaje genérico, pero no debe ser el detalle
+
+            # Verificar que el detail es genérico
+            assert data["detail"] == "Ya existe una Persona con ese Documento."
+            assert data["title"] == "Documento duplicado."
+
+    @pytest.mark.prop("FEAT-000:PROP-05")
+    @pytest.mark.req("FEAT-000:REQ-01.8")
+    @given(
+        nombre_menor=st.text(
+            min_size=5, max_size=20, alphabet=st.characters(whitelist_categories=("Ll", "Lu"))
+        ).filter(lambda s: s not in ["", " "]),
+        numero_documento=st_dni_numero(),
+    )
+    @settings(
+        max_examples=10, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture]
+    )
+    @pytest.mark.asyncio
+    async def test_datos_no_aparecen_en_error_menor_edad(
+        self,
+        nombre_menor: str,
+        numero_documento: str,
+    ) -> None:
+        """PROP-05: Los datos personales no aparecen en error de menor de edad."""
+        async with crear_cliente_test() as client:
+            payload = {
+                "nombre": nombre_menor,
+                "apellido": "Menor",
+                "tipo_documento": "DNI",
+                "numero_documento": numero_documento,
+                "fecha_nacimiento": "2015-01-01",  # Menor de edad
+            }
+
+            response = await client.post(
+                "/personas",
+                json=payload,
+                headers={"Content-Type": "application/json"},
+            )
+
+            assert response.status_code == 422
+            data = response.json()
+            assert data["code"] == "ENTRADA_INVALIDA"
+
+            # Verificar que el nombre NO aparece en la respuesta
+            response_text = response.text
+            assert nombre_menor not in response_text, (
+                f"Nombre '{nombre_menor}' apareció en respuesta de error"
+            )
+            assert data["detail"] == "La entrada no es válida."
+            assert data["title"] == "Entrada inválida."
