@@ -40,8 +40,14 @@ entradas incompletas, duplicadas, inconsistentes, o un `CRITICAL` abierto. `set_
 mismo control y no permite eludirlo.
 
 La excepción no modifica el veredicto interno, no firma Gate 2 y no autoriza Gate 3 ni release.
-Un loop interno agotado se pausa para una decisión humana registrada. Nunca se transforma en
-`APPROVED` ni se repite sin límite.
+Un loop interno agotado se pausa para una decisión humana registrada. La persona primero revisa el
+contexto efectivo del paso y los informes retenidos bajo `.kiro/workflow-runs/_archive/`; después
+elige una sola vía: conceder una extensión finita de iteraciones, cerrar el loop con cada hallazgo
+abierto registrado en `implementation-findings.yaml` y sin aprobación, o derivar un cambio de
+comportamiento o contrato a un Change Request. Ninguna vía transforma `REVISE` en `APPROVED` ni
+repite el loop sin límite. Una excepción `REVISE` solo permite que una validación independiente
+pueda iniciarse cuando el validador existente la acepte: no autoriza a esta receta, esta tarea ni a
+un agente a ejecutar Gate 2.
 
 ## Disposición por severidad
 

@@ -12,10 +12,17 @@ uv run python -m scripts.sfgf.open_spec_version --feature FEAT-XXX --version X.Y
 
 `open_spec_version` exige una versión semántica mayor, archiva la auditoría y la evidencia de la
 versión anterior en `historial/<versión>/`, actualiza el encabezado de `requirements.md`, y borra
-las condiciones activas de aprobación del Gate 1. No crea firmas, no aprueba el Change Request y no
-modifica artefactos de workflows abortados. Después se corrige el contrato, se vuelve a registrar la
-auditoría independiente y las personas autorizadas ejecutan `sign_gate1` para los roles que les
-correspondan.
+las condiciones activas de aprobación del Gate 1. No crea firmas, no aprueba el Change Request y
+no modifica artefactos de workflows abortados. Después se corrige el contrato, se vuelve a
+registrar la auditoría independiente y las personas autorizadas ejecutan `sign_gate1` para los
+roles que les correspondan.
+
+Si un bucle de construcción se agotó, la persona decide después de revisar el contexto efectivo y
+los informes archivados: una extensión finita, cerrar con hallazgos registrados sin convertir
+`REVISE` en `APPROVED`, o un Change Request. La tercera opción es obligatoria cuando el hallazgo
+pide cambiar el comportamiento o el contrato. La apertura de la nueva versión ocurre antes de
+editar esos documentos; las firmas y la aprobación de Gate 1 de la versión anterior no viajan a
+la nueva versión.
 
 ## Auditoría XS y apertura de Change Request
 

@@ -15,6 +15,11 @@ acotado sobre los hallazgos, reproducible y medible.
   corregí esos controles antes de asumir que los auditores corrieron.
 - No toques `requirements.md` ni `design.md`. Si un hallazgo exige cambiar el contrato, abrí un
   Change Request y deriválo al Spec Architect. No es una remediación.
+- Esta receta empieza solo después de un rechazo ya registrado. No prolonga un loop interno agotado:
+  ese loop queda en `pause` hasta que una persona revise el contexto efectivo y los informes
+  archivados, y elija una extensión finita, un cierre con hallazgos registrados sin aprobación, o
+  un Change Request. Una excepción `REVISE` no relabela el informe como `APPROVED` ni autoriza a
+  este prompt a iniciar Gate 2.
 
 ## Pasos
 
