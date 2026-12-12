@@ -27,11 +27,12 @@ updated_by: "update_progress"
 <!-- sfgf:generated:start -->
 - **Estado**: `AGENT_BUILDING`
 - **Tareas**: 0/9 tareas
-- **Último commit**: `0c48c7c`
+- **Último commit**: `276767f`
 - **Tests**: 0/0 OK
 - **Gate 2**: intento 0 — `PENDING`
-- **Actualizado**: 2026-12-12T03:59:21+00:00
+- **Actualizado**: 2026-12-12T15:03:28+00:00
 <!-- sfgf:generated:end -->
+
 
 
 
@@ -43,7 +44,7 @@ updated_by: "update_progress"
 
 ## 2. Próximo paso
 
-Correcciones de revisión interna completadas (CR-01 a CR-13). Ejecutar `uv run ruff check .`, `uv run mypy src` y `uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85` para verificar calidad final. Si pasa, la Feature está lista para Gate 2.
+Feature lista para Gate 2. Ejecutar `uv run python -m scripts.sfgf.lint_spec --feature FEAT-000 --cierre` y luego pasar a `INDEPENDENT_VALIDATION` en `feature-meta.yaml`.
 
 ## 3. Decisiones tomadas
 > Decisiones de implementación no explícitas en `design.md`. Se pasan a `design.md` al cerrar la Feature.
@@ -57,10 +58,12 @@ Correcciones de revisión interna completadas (CR-01 a CR-13). Ejecutar `uv run 
 | D5 | El repositorio traduce `IntegrityError` a `DocumentoDuplicadoError` solo para la restricción `uq_personas_documento` con mensaje exacto. | Otros IntegrityError (ej. colisión de PK) deben ser 500. | REQ-01.3 | 2026-12-12 |
 | D6 | Email usa `model_validator(mode="before")` para rechazar null explícito; ausente es válido. | requirements.md §1.1 exige distinguir null de ausencia. | REQ-01.5 | 2026-12-12 |
 | D7 | `fecha_nacimiento` valida con `date.fromisoformat()` y piso 1900-01-01. | requirements.md §1.1 exige formato ISO y límite inferior. | REQ-01.5 | 2026-12-12 |
-| D8 | `Content-Type` validado con máximo 256 bytes y media type case-insensitive. | requirements.md §1.1 exige validación completa. | REQ-01.5 | 2026-12-12 |
-| D9 | Middleware usa plantilla de ruta en logs, no path crudo. | Evita filtrar datos sensibles en URLs. | REQ-01.8 | 2026-12-12 |
+| D8 | `Content-Type` validado con máximo 256 bytes, media type case-insensitive y parámetros RFC 7230. | CR-03 exige validar sintaxis completa de parámetros. | REQ-01.5 | 2026-12-12 |
+| D9 | Middleware usa etiqueta `<unmatched>` para rutas no resueltas, nunca el path crudo. | CR-05: Evita filtrar datos sensibles en URLs. | REQ-01.8 | 2026-12-12 |
 | D10 | Router delega composición en `wiring.obtener_alta_persona()`. | Cumple regla presentation → infrastructure prohibida. | Arquitectura | 2026-12-12 |
 | D11 | PBT tests no fijan `max_examples`; usan perfil Hypothesis. | El perfil `gate` debe controlar los 500 ejemplos. | PROP-01-05 | 2026-12-12 |
+| D12 | El router verifica tamaño real del cuerpo después de leerlo, no solo Content-Length. | CR-02: El límite no debe depender del header. | REQ-01.5 | 2026-12-12 |
+| D13 | `app.py` importa `tables` antes del lifespan para registrar tablas en metadata. | CR-01: Evita error 500 por tabla inexistente en arranque limpio. | REQ-01.2 | 2026-12-12 |
 
 ## 4. Enfoques descartados
 > Para que la siguiente sesión no los vuelva a intentar.
@@ -71,6 +74,8 @@ Correcciones de revisión interna completadas (CR-01 a CR-13). Ejecutar `uv run 
 | Validar email solo con longitud | requirements.md §1.1 exige regex completo. |
 | Usar `re.match` con `$` | Acepta salto de línea final; usar `re.fullmatch`. |
 | Usar substring para detectar IntegrityError | Debe ser coincidencia exacta del mensaje. |
+| Usar `dateutil.parser` para fecha_nacimiento | design.md exige `date.fromisoformat`. |
+| Usar el path crudo como fallback en `_obtener_path_template` | CR-05: Filtra PII en logs. Usar `<unmatched>`. |
 
 ## 5. Bloqueos y preguntas abiertas
 | ID | Pregunta o bloqueo | Para quién | Estado |
@@ -83,6 +88,7 @@ Correcciones de revisión interna completadas (CR-01 a CR-13). Ejecutar `uv run 
 ## 7. Bitácora (últimas 10 entradas)
 | Fecha y hora (UTC) | Wave | Autor | Entrada |
 | :---: | :---: | :--- | :--- |
+| 2026-12-12T15:05:00Z | Corrección | Kiro | Corregidos 15 findings de revisión interna (CR-01 a CR-15): tables registration, body size bypass, Content-Type params, path template fallback, logs 413, date.fromisoformat, coverage omit. 80 tests, 92% cobertura. Commit 276767f. |
 | 2026-12-12T04:10:00Z | Corrección | Kiro | Corregidos 13 findings de revisión interna (CR-01 a CR-13): email regex/null, fecha piso 1900, Content-Type 256 bytes, IntegrityError exacto, PBT sin max_examples, router usa wiring, logs con plantilla de ruta. 72 tests, 92% cobertura. |
 | 2026-12-12T03:20:00Z | 4 | Kiro | PBTs implementados: PROP-01 a PROP-05 con Hypothesis. 56 tests pasan, 86.80% cobertura. Commit b0ca0ae. |
 | 2026-12-12T03:05:00Z | 4 | Kiro | Wave 4 completada: tests de integración (12/12 pasan), cobertura 87%, ruff y mypy pasan. Feature lista para Gate 2. |
