@@ -1,0 +1,1 @@
+"""Presentación del módulo personas."""
