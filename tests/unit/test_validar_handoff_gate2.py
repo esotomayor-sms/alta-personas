@@ -130,6 +130,30 @@ def test_revise_rejects_duplicate_or_mismatched_entries(
         validar_handoff_gate2.validar("FEAT-999")
 
 
+def test_revise_allows_retained_closed_finding_with_closure_disposition(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spec = tmp_path / "spec"
+    _preparar_revise(
+        spec,
+        [
+            {"id": "CR-01", "severity": "HIGH", "status": "confirmed"},
+            {"id": "CR-02", "severity": "MEDIUM", "status": "resolved"},
+        ],
+    )
+    registro = validar_handoff_gate2.load_yaml(spec / "implementation-findings.yaml")
+    registro["findings"][1]["disposition"] = "CORREGIDO"
+    _write_yaml(spec / "implementation-findings.yaml", registro)
+    monkeypatch.setattr(validar_handoff_gate2, "find_spec", lambda _: spec)
+
+    assert "REVISE autorizado" in validar_handoff_gate2.validar("FEAT-999")
+
+    registro["findings"][1]["disposition"] = "DIFERIDO"
+    _write_yaml(spec / "implementation-findings.yaml", registro)
+    with pytest.raises(validar_handoff_gate2.HandoffError, match="cerrado"):
+        validar_handoff_gate2.validar("FEAT-999")
+
+
 def test_critical_cannot_use_handoff_exception(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

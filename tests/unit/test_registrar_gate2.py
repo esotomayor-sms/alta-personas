@@ -145,20 +145,50 @@ def test_exigir_codigo_evaluado_allows_gate2_history_with_real_git(
     gate2_registro.exigir_codigo_evaluado(evaluated, spec, "FEAT-999")
 
 
-def test_registrar_excludes_unscoped_sibling_files(
+def test_registrar_archives_only_known_report_files_and_attachments(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     spec, _ = _prepare(tmp_path, monkeypatch)
     commit = "f" * 40
     report = _report(tmp_path / "report", commit)
+    (report.parent / "validation-report.md").write_text("summary", encoding="utf-8")
+    (report.parent / "reporte_qa.md").write_text("qa", encoding="utf-8")
     (report.parent / "unrelated-local-file.txt").write_text("do not archive", encoding="utf-8")
 
     registrar_gate2._registrar(_args(report), spec)
 
     archive = spec / "gate2-history" / f"attempt-001-{commit}"
     assert (archive / "validation-report.json").is_file()
+    assert (archive / "validation-report.md").read_text(encoding="utf-8") == "summary"
+    assert (archive / "reporte_qa.md").read_text(encoding="utf-8") == "qa"
     assert (archive / "attachments" / "evidence.txt").is_file()
     assert not (archive / "unrelated-local-file.txt").exists()
+
+
+@pytest.mark.parametrize("kind", ["file", "directory"])
+def test_registrar_rejects_symlinks_in_attachments(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    spec, meta_path = _prepare(tmp_path, monkeypatch)
+    commit = "1" * 40
+    report = _report(tmp_path / "report", commit)
+    attachments = report.parent / "attachments"
+    if kind == "file":
+        external = tmp_path / "external.txt"
+        external.write_text("outside", encoding="utf-8")
+        (attachments / "linked.txt").symlink_to(external)
+    else:
+        external = tmp_path / "external"
+        external.mkdir()
+        (external / "outside.txt").write_text("outside", encoding="utf-8")
+        (attachments / "linked").symlink_to(external, target_is_directory=True)
+
+    before = meta_path.read_text(encoding="utf-8")
+    with pytest.raises(RegistroError, match="enlace simbólico"):
+        registrar_gate2._registrar(_args(report), spec)
+
+    assert meta_path.read_text(encoding="utf-8") == before
+    assert not (spec / "gate2-history" / f"attempt-001-{commit}").exists()
 
 
 def test_registrar_approved_result_moves_to_client_showcase(

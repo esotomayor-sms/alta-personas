@@ -56,34 +56,42 @@ def _cargar(path: Path, nombre: str) -> dict[str, Any]:
         raise HandoffError(f"no se pudo leer {nombre}: {exc.strerror}") from exc
 
 
-def _abiertos(review: dict[str, Any]) -> dict[str, dict[str, Any]]:
+def _findings_por_estado(
+    review: dict[str, Any],
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
     findings = review.get("findings")
     if not isinstance(findings, list) or not findings:
         raise HandoffError("REVISE debe contener findings para poder aplicar una excepción")
 
     abiertos: dict[str, dict[str, Any]] = {}
+    cerrados: dict[str, dict[str, Any]] = {}
     for finding in findings:
         if not isinstance(finding, dict):
             raise HandoffError("internal-code-review.json contiene un finding inválido")
         ident = _texto(finding, "id")
-        if ident in abiertos:
+        if ident in abiertos or ident in cerrados:
             raise HandoffError(f"internal-code-review.json tiene el finding {ident} duplicado")
-        estado = finding.get("status")
-        if isinstance(estado, str) and estado.upper() in _CERRADOS:
-            continue
         severity = _texto(finding, "severity")
         if severity not in _SEVERIDADES:
             raise HandoffError(
                 f"{ident}: severidad inválida en internal-code-review.json: {severity}"
             )
-        abiertos[ident] = finding
+        estado = finding.get("status")
+        if isinstance(estado, str) and estado.upper() in _CERRADOS:
+            cerrados[ident] = finding
+        else:
+            abiertos[ident] = finding
     if not abiertos:
         raise HandoffError("REVISE no tiene findings abiertos para poder aplicar una excepción")
-    return abiertos
+    return abiertos, cerrados
 
 
 def _validar_registro(
-    registro: dict[str, Any], feature: str, spec: Path, abiertos: dict[str, dict[str, Any]]
+    registro: dict[str, Any],
+    feature: str,
+    spec: Path,
+    abiertos: dict[str, dict[str, Any]],
+    cerrados: dict[str, dict[str, Any]],
 ) -> None:
     if registro.get("feature_id") != feature:
         raise HandoffError("implementation-findings.yaml tiene un feature_id distinto")
@@ -121,7 +129,7 @@ def _validar_registro(
     extra = sorted(
         ident
         for ident, finding in registrados.items()
-        if finding["origin"] == "internal-review" and ident not in abiertos
+        if finding["origin"] == "internal-review" and ident not in abiertos and ident not in cerrados
     )
     if extra:
         raise HandoffError(
@@ -129,6 +137,21 @@ def _validar_registro(
         )
 
     evidence_base = f".kiro/specs/{spec.name}/internal-code-review.json#"
+    for ident, review_finding in cerrados.items():
+        entry = registrados.get(ident)
+        if entry is None:
+            continue
+        if entry["origin"] != "internal-review":
+            raise HandoffError(f"{ident}: el origen debe ser internal-review")
+        if entry["severity"] != review_finding["severity"]:
+            raise HandoffError(f"{ident}: la severidad no coincide con internal-code-review.json")
+        if entry["evidence"] != evidence_base + ident:
+            raise HandoffError(
+                f"{ident}: la evidencia no referencia el finding de revisión interna"
+            )
+        if entry["disposition"] != "CORREGIDO":
+            raise HandoffError(f"{ident} está cerrado pero no está marcado CORREGIDO")
+
     for ident, review_finding in abiertos.items():
         entry = registrados.get(ident)
         if entry is None:
@@ -160,11 +183,13 @@ def validar(feature: str) -> str:
     if verdict != "REVISE":
         raise HandoffError("internal-code-review.json debe declarar APPROVED o REVISE")
 
+    abiertos, cerrados = _findings_por_estado(review)
     _validar_registro(
         _cargar(spec / "implementation-findings.yaml", "implementation-findings.yaml"),
         feature,
         spec,
-        _abiertos(review),
+        abiertos,
+        cerrados,
     )
     return "REVISE autorizado para Gate 2 (findings abiertos registrados; no es aprobación)"
 

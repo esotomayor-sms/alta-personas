@@ -45,6 +45,35 @@ from .gen_feature_map import MapaError, regenerar
 from .helpers import find_spec, load_yaml, repo_root, write_yaml
 
 _ESTADOS_ADMITIDOS = ("AGENT_BUILDING", "INDEPENDENT_VALIDATION")
+_ARCHIVOS_REPORTE = ("validation-report.md", "reporte_qa.md")
+
+
+def _copiar_archivo_regular(origen: Path, destino: Path) -> None:
+    if origen.is_symlink():
+        raise RegistroError(f"el artefacto contiene un enlace simbólico: {origen.name}")
+    if not origen.is_file():
+        raise RegistroError(f"el artefacto no contiene un archivo regular: {origen.name}")
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(origen, destino)
+
+
+def _copiar_anexos(origen: Path, destino: Path) -> None:
+    if origen.is_symlink():
+        raise RegistroError("`attachments` del artefacto no puede ser un enlace simbólico")
+    if not origen.is_dir():
+        raise RegistroError("`attachments` del artefacto no es un directorio")
+    destino.mkdir()
+    for archivo in sorted(origen.rglob("*")):
+        if archivo.is_symlink():
+            raise RegistroError("`attachments` contiene un enlace simbólico")
+        relativo = archivo.relative_to(origen)
+        destino_archivo = destino / relativo
+        if archivo.is_dir():
+            destino_archivo.mkdir()
+        elif archivo.is_file():
+            _copiar_archivo_regular(archivo, destino_archivo)
+        else:
+            raise RegistroError("`attachments` contiene un archivo que no es regular")
 
 
 def _carpeta_del_reporte(args: argparse.Namespace, temporal: Path) -> Path:
@@ -110,17 +139,19 @@ def _registrar(args: argparse.Namespace, spec: Path) -> None:
                 f"el historial {historial.relative_to(spec)} ya existe: un intento no se sobrescribe"
             )
         # Copiar primero a un directorio temporal evita dejar un archivo parcial en una ruta de
-        # historial inmutable si un anexo no se puede leer durante el archivado. Solo el reporte
-        # y el subárbol de anexos forman parte del artefacto, nunca otros archivos vecinos.
+        # historial inmutable si un reporte o anexo no se puede leer durante el archivado. Solo
+        # los reportes conocidos y el subárbol de anexos sin enlaces simbólicos se archivan.
         with tempfile.TemporaryDirectory(prefix=".gate2-", dir=spec) as temporal_archivo:
             staging = Path(temporal_archivo) / "report"
             staging.mkdir()
-            shutil.copy2(origen, staging / "validation-report.json")
+            _copiar_archivo_regular(origen, staging / "validation-report.json")
+            for nombre in _ARCHIVOS_REPORTE:
+                reporte_adicional = origen.parent / nombre
+                if reporte_adicional.exists() or reporte_adicional.is_symlink():
+                    _copiar_archivo_regular(reporte_adicional, staging / nombre)
             anexos = origen.parent / "attachments"
-            if anexos.exists():
-                if not anexos.is_dir():
-                    raise RegistroError("`attachments` del artefacto no es un directorio")
-                shutil.copytree(anexos, staging / "attachments")
+            if anexos.exists() or anexos.is_symlink():
+                _copiar_anexos(anexos, staging / "attachments")
             (spec / "gate2-history").mkdir(parents=True, exist_ok=True)
             if historial.exists():
                 raise RegistroError(

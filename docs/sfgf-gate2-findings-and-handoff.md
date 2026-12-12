@@ -63,8 +63,9 @@ Cuando CI termina Gate 2, registrar el reporte descargado desde una ruta local i
 uv run python -m scripts.sfgf.registrar_gate2 --feature FEAT-XXX --reporte /ruta/validation-report.json
 ```
 
-`registrar_gate2` conserva el reporte y sus anexos bajo
-`gate2-history/attempt-NNN-<evaluated-sha>/`, actualiza el puntero `last_report_path` y el bloque
+`registrar_gate2` conserva `validation-report.json` y, cuando estén presentes,
+`validation-report.md`, `reporte_qa.md` y el subárbol `attachments` sin enlaces simbólicos bajo
+`gate2-history/attempt-NNN-<evaluated-sha>/`. Actualiza el puntero `last_report_path` y el bloque
 Gate 2 de `feature-meta.yaml`. La ruta se crea una sola vez y no se sobrescribe. El reporte
 archivado es el punto de partida obligatorio de la remediación.
 
