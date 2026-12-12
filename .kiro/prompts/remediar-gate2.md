@@ -6,9 +6,12 @@ acotado sobre los hallazgos, reproducible y medible (cuántas vueltas y cuántos
 
 ## Antes de empezar
 - Estás en el worktree de la Feature y la rama es `feat/FEAT-XXX-*`.
-- Tenés el `validation-report.json` del último intento (artefacto del job del CI, o en la carpeta
-  de la spec). Si el pre-flight falló (`pre_flight_checks_passed: false`), los hallazgos son del
-  tipo `PREFLIGHT-*`: corregí eso primero; los auditores todavía no corrieron.
+- Tenés el `validation-report.json` del último intento en
+  `gate2-history/attempt-NNN-<SHA>/` (o su artefacto del CI). Ese historial es inmutable: no lo
+  reemplaces ni borres. Si el pre-flight falló (`pre_flight_checks_passed: false`), los hallazgos
+  son del tipo `PREFLIGHT-*`: corregí eso primero; los auditores todavía no corrieron. Actualizá
+  `implementation-findings.yaml` para cada hallazgo corregido o diferido, manteniendo su evidencia
+  y destino.
 - No tocás `requirements.md` ni `design.md`. Si un hallazgo se resuelve cambiando el contrato, no es
   una remediación: es un Change Request y pasa por el Spec Architect.
 

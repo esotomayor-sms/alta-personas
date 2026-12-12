@@ -97,7 +97,17 @@ def cambios_fuera_del_resultado(evaluado: str, permitidos: set[str]) -> list[str
     if estado.returncode != 0:
         raise RegistroError(f"git status falló: {estado.stderr.strip()[:200]}")
     tocados = _rutas(diff.stdout, estado=False) | _rutas(estado.stdout, estado=True)
-    return sorted(tocados - permitidos)
+    historial = next(
+        (
+            ruta.removesuffix("/feature-meta.yaml") + "/gate2-history/"
+            for ruta in permitidos
+            if ruta.endswith("/feature-meta.yaml")
+        ),
+        "",
+    )
+    return sorted(
+        ruta for ruta in tocados if ruta not in permitidos and not ruta.startswith(historial)
+    )
 
 
 def exigir_codigo_evaluado(evaluado: str, spec: Path, feature_id: str) -> None:

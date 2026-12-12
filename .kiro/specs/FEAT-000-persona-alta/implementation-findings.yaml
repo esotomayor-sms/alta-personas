@@ -1,0 +1,269 @@
+schema_version: '1.0'
+feature_id: FEAT-000
+gate2_exception:
+  authorized: true
+  decision: Cerrar la remediación interna e iniciar Gate 2 con hallazgos visibles; no declarar aprobación.
+  authorized_by: Usuario autorizado
+  authorized_at: '2026-12-12T00:00:00Z'
+  reason: Autorización explícita para probar la validación independiente después de agotar el loop interno.
+  risk_acknowledgement: Gate 2 conserva independencia y puede rechazar la Feature; la excepción no habilita Gate 3 ni
+    release.
+findings:
+- id: CR-01
+  origin: internal-review
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-01
+  affected_requirement: REQ-01.5, precedencia NFR
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: El middleware solo rechaza un Content-Length declarado mayor que 8.192. Sin ese encabezado, el router ejecuta
+    request.body() sin límite y mide después, por lo que puede consumir un cuerpo arbitrariamente grande antes de
+    devolver 413. El 413 también pierde precedencia frente a 422 o 405 en esos recorridos.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-01)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-02
+  origin: internal-review
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-02
+  affected_requirement: REQ-01.5
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: 'Content-Type: application/json; charset="utf-8" recibe 422 aunque el contrato indica ignorar parámetros sintácticamente
+    válidos.'
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-02)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-03
+  origin: internal-review
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-03
+  affected_requirement: ProblemDetails §1.1
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: 'El handler de 405 construye un ProblemDetails nuevo y descarta los headers de la HTTPException, de modo que no devuelve
+    Allow: POST.'
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-03)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-04
+  origin: internal-review
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-04
+  affected_requirement: NFR de rendimiento
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: El handler async llama directamente a servicio.ejecutar, que inserta y confirma con SQLAlchemy síncrono,
+    bloqueando el event loop durante ese I/O.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-04)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-05
+  origin: internal-review
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-05
+  affected_requirement: REQ-01.8
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: ServerErrorMiddleware relanza la excepción después de enviar el 500, por lo que el servidor ASGI puede registrar
+    su mensaje y traceback fuera de las reglas de redacción. El informe lo vincula a la deuda operativa DEUDA-XS-01.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-05)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-06
+  origin: internal-review
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-06
+  affected_requirement: PROP-01 / REQ-01.1, REQ-01.2
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: Fija Hoy, genera Documento de modo no constructivo con descartes elevados y casi no cubre PASAPORTE con letras.
+    No comprueba las claves exactas, el UUID canónico ni la fila persistida.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-06)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-07
+  origin: internal-review
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-07
+  affected_requirement: PROP-02 / REQ-01.3, REQ-01.4
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: Solo ejecuta dos Altas con el mismo DNI. No cubre secuencias, PASAPORTE, igual número con distinto tipo, conteo
+    final de filas ni conservación de la primera Alta.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-07)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-08
+  origin: internal-review
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-08
+  affected_requirement: PROP-03 / REQ-01.5, REQ-01.6
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: El oráculo repite la fórmula de edad de producción, fija Hoy y no cubre 29 de febrero, fechas futuras, años
+    próximos a 9999 ni ausencia de filas después de un 422.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-08)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-09
+  origin: internal-review
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-09
+  affected_requirement: PROP-04 / REQ-01.5-REQ-01.7
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: Solo cubre pocos valores de tipo_documento y una clave extra. Omite familias de campos, JSON, claves repetidas,
+    Content-Type, query, 413, marcadores, encabezados y conteo de filas.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-09)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-10
+  origin: internal-review
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-10
+  affected_requirement: PROP-05 / REQ-01.8-REQ-01.10
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: No instala un handler ni inspecciona LogRecord; además omite numero_documento, fecha_nacimiento, encabezados y
+    variantes inválidas o 413.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-10)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-11
+  origin: internal-review
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-11
+  affected_requirement: REQ-01.4, REQ-01.6, REQ-01.12
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: Las pruebas de confirmación, rollback y reversión no comprueban llamadas transaccionales ni estado persistido.
+    Un mutante que persiste una Persona menor de edad y devuelve 422 sobrevive a la suite.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-11)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-12
+  origin: internal-review
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-12
+  affected_requirement: REQ-01.5, precedencia NFR
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: Varios tests aceptan alternativas como 201 o 422, y 413, 422 o 500. El caso anunciado sin Content-Length usa
+    json=, que HTTPX acompaña con Content-Length.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-12)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-13
+  origin: internal-review
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-13
+  affected_requirement: REQ-01.11, REQ-01.12
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: Los tests marcados no fuerzan fallas en agregar o confirmar ni una colisión de id. Por ello no ejercitan el
+    handler 500 ni la traducción de un IntegrityError ajeno al Documento.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-13)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-14
+  origin: internal-review
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-14
+  affected_requirement: REQ-01.5-REQ-01.7, REQ-01.13
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: No hay cobertura suficiente de precedencia, claves duplicadas, JSON inválido o no objeto, familias de validación
+    de campos, correlación en todos los errores y configuración inválida. REQ-01.13 sigue como deuda de plataforma no
+    bloqueante.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-14)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-15
+  origin: internal-review
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-15
+  affected_requirement: PROP-01-PROP-05
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: Los PBT construyen una FastAPI y un engine propios en lugar de usar crear_app, por lo que no verifican la
+    composición, middleware y configuración reales.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-15)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-16
+  origin: internal-review
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-16
+  affected_requirement: Trazabilidad de REQ-01 y PROP-01-PROP-05
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: El pytestmark de PROP-01 se aplica a todo el módulo PBT, varias marcas siguen una matriz anterior y existen
+    pruebas de integración sin marca o vinculadas a requisitos equivocados.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-16)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.

@@ -165,6 +165,7 @@ steps:
       En {{worktree_path}}, verificá que el contrato no cambió durante la construcción:
         uv run python -m scripts.sfgf.check_freeze --feature {{feature_id}}
       Si falla, detenete y reportalo. Después ejecutá
+        uv run python -m scripts.sfgf.validar_handoff_gate2 --feature {{feature_id}}
         uv run python -m scripts.sfgf.set_status --feature {{feature_id}} --to INDEPENDENT_VALIDATION
         uv run python -m scripts.sfgf.update_progress --generated-only --feature {{feature_id}}
       Hacé commit con mensaje Conventional Commit: "feat({{feature_id}}): <resumen>".

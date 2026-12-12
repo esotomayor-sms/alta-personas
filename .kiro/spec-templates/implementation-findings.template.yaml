@@ -1,0 +1,28 @@
+# Registro de hallazgos de implementación/revisión interna/Gate 2.
+# No usar para deudas o recomendaciones de auditoría spec-only XS.
+schema_version: '1.0'
+feature_id: FEAT-XXX
+gate2_exception:
+  # Omitir o dejar authorized: false cuando internal-code-review.json sea APPROVED.
+  authorized: false
+  decision: ''
+  authorized_by: ''
+  authorized_at: ''
+  reason: ''
+  risk_acknowledgement: ''
+findings:
+  - id: CR-01
+    origin: internal-review # internal-review | gate2
+    severity: MEDIUM # CRITICAL | HIGH | MEDIUM | LOW
+    evidence: .kiro/specs/FEAT-XXX-slug/internal-code-review.json#CR-01
+    affected_requirement: REQ-XX
+    disposition: DIFERIDO # CORREGIDO | ACEPTADO | DIFERIDO | DESCARTADO
+    decision: 'Decisión humana o enlace a decisión'
+    authorized_by: 'Persona autorizada'
+    reason: 'Por qué no se corrige ahora'
+    risk: 'Riesgo técnico o de negocio'
+    user_impact: 'Impacto observable o ninguno conocido'
+    owner: 'Rol o responsable'
+    destination: 'backlog/ID, Feature futura o Change Request'
+    recorded_at: 'YYYY-MM-DDTHH:MM:SSZ'
+    closure_criterion: 'Evidencia objetiva para cerrar'

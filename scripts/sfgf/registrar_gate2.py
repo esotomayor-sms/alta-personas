@@ -10,8 +10,8 @@ esta Feature y de este código, y deja en el árbol, sin commitear:
 - `feature-meta.yaml`: veredicto, intentos, commit evaluado, ruta del reporte y versión del
   Gatekeeper, más el estado: APPROVED pasa a `CLIENT_SHOWCASE`; REJECTED vuelve a `AGENT_BUILDING`
   o, al llegar a `--max-attempts`, a `BLOCKED`;
-- `validation-report.json` (idéntico al artefacto) y, si vienen, `validation-report.md` y
-  `reporte_qa.md`, en la carpeta de la Feature;
+- una copia inmutable de `validation-report.json` (idéntica al artefacto) y de los anexos que
+  vengan, bajo `gate2-history/attempt-NNN-<SHA>/` en la carpeta de la Feature;
 - el mapa de Features regenerado.
 
 Commiteá esos archivos y empujá: ese commit solo toca archivos de resultado, así que el CI no vuelve
@@ -106,7 +106,19 @@ def _registrar(args: argparse.Namespace, spec: Path) -> None:
         intentos = int(bloque.get("attempts") or 0) + 1
         veredicto = str(reporte["verdict"])
         lifecycle["status"] = _estado_nuevo(veredicto, intentos, args.max_attempts)
-        relativa = (spec / "validation-report.json").relative_to(repo_root()).as_posix()
+        historial = spec / "gate2-history" / f"attempt-{intentos:03d}-{evaluado}"
+        if historial.exists():
+            raise RegistroError(
+                f"el historial {historial.relative_to(spec)} ya existe: un intento no se sobrescribe"
+            )
+        historial.mkdir(parents=True)
+        for nombre in ARCHIVOS_DEL_REPORTE:
+            destino = historial / nombre
+            if nombre == "validation-report.json":
+                destino.write_bytes(contenido)
+            elif (carpeta / nombre).is_file():
+                destino.write_bytes((carpeta / nombre).read_bytes())
+        relativa = (historial / "validation-report.json").relative_to(repo_root()).as_posix()
         bloque.update(
             verdict=veredicto,
             attempts=intentos,
@@ -116,15 +128,6 @@ def _registrar(args: argparse.Namespace, spec: Path) -> None:
         )
         if veredicto == "APPROVED":
             meta.setdefault("telemetry", {})["completed_validation_at"] = reporte["timestamp"]
-
-        for nombre in ARCHIVOS_DEL_REPORTE:
-            destino = spec / nombre
-            if nombre == "validation-report.json":
-                destino.write_bytes(contenido)
-            elif (carpeta / nombre).is_file():
-                destino.write_bytes((carpeta / nombre).read_bytes())
-            else:
-                destino.unlink(missing_ok=True)  # el de un intento anterior ya no corresponde
         write_yaml(meta_path, meta)
         print(
             f"[gate2] {feature}: intento {intentos} registrado ({veredicto}, commit "
