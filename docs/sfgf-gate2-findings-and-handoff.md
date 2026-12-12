@@ -1,72 +1,85 @@
 # Hallazgos de implementación y handoff a Gate 2
 
-## Artefactos y límites
+## Registro, alcance y creación
 
-Cada Feature conserva los hallazgos de implementación, revisión interna y Gate 2 en
-`.kiro/specs/FEAT-XXX-<slug>/implementation-findings.yaml`. Es un registro versionado de riesgo,
-no un sustituto del informe original. Los hallazgos de auditoría spec-only XS permanecen solamente
-en `auditoria-spec-evidencia.md` y `auditoria-xs-alcance.yaml`; no se copian a este registro.
+Cada Feature crea con `new_feature` el registro versionado
+`.kiro/specs/FEAT-XXX-<slug>/implementation-findings.yaml`:
+
+```bash
+uv run python -m scripts.sfgf.new_feature --feature FEAT-XXX --slug <slug> --title <titulo> --domain <dominio>
+```
+
+El registro conserva hallazgos de implementación, revisión interna y Gate 2. No reemplaza sus
+informes de origen. Los hallazgos de auditoría spec-only XS permanecen exclusivamente en
+`auditoria-spec-evidencia.md` y `auditoria-xs-alcance.yaml`; nunca se copian al registro de
+implementación.
 
 Cada entrada requiere `id`, `origin`, `severity`, `evidence`, `affected_requirement`,
 `disposition`, `decision`, `authorized_by`, `reason`, `risk`, `user_impact`, `owner`,
-`destination`, `recorded_at` y `closure_criterion`. Los destinos son backlog, otra Feature, un
-Change Request o una decisión explícita de no acción. No se borran entradas: una remediación añade
-la fecha y evidencia de cierre y cambia su disposición a `CORREGIDO`.
+`destination`, `recorded_at` y `closure_criterion`. Los orígenes admitidos son
+`internal-review` y `gate2`. Los destinos son backlog, otra Feature, un Change Request o una
+decisión explícita de no acción. No se borra evidencia: una remediación agrega fecha y evidencia
+de cierre y cambia la disposición a `CORREGIDO`.
 
-## Handoff
+## Handoff normal y excepción REVISE
 
-La salida normal requiere `internal-code-review.json` con `APPROVED`. Si queda `REVISE`, el
-workflow se pausa. Una persona autorizada puede permitir **solo el inicio de Gate 2**, con
-`gate2_exception.authorized: true` y los datos de decisión, autorización, razón y aceptación de
-riesgo en el registro. Esta excepción no cambia el veredicto interno, no declara Gate 2 aprobado y
-no autoriza Gate 3 o release.
-
-Ejecutar antes de cambiar a `INDEPENDENT_VALIDATION`:
+La salida normal requiere `internal-code-review.json` con `APPROVED`. Antes de cambiar a
+`INDEPENDENT_VALIDATION`, ejecutar:
 
 ```bash
+uv run python -m scripts.sfgf.check_freeze --feature FEAT-XXX
 uv run python -m scripts.sfgf.validar_handoff_gate2 --feature FEAT-XXX
+uv run python -m scripts.sfgf.set_status --feature FEAT-XXX --to INDEPENDENT_VALIDATION
 ```
 
-El comando falla cerrado si falta la excepción, un finding abierto no fue registrado **una sola
-vez**, el ID, origen, severidad o evidencia no coincide con `internal-code-review.json`, o un
-`CRITICAL` sigue abierto. `set_status --to INDEPENDENT_VALIDATION` ejecuta el mismo control, así
-que no se puede eludir el handoff invocándolo fuera del workflow. El workflow conserva además el
-comando explícito antes de la transición para que el motivo del bloqueo quede visible.
+Si la revisión queda en `REVISE`, el workflow se pausa. Una persona autorizada puede permitir
+**solo el inicio de Gate 2** si `gate2_exception.authorized: true` contiene la decisión,
+autorización, razón y aceptación de riesgo, y cada finding abierto de la revisión está registrado
+una sola vez con evidencia coincidente. `validar_handoff_gate2` falla cerrado ante excepciones o
+entradas incompletas, duplicadas, inconsistentes, o un `CRITICAL` abierto. `set_status` aplica el
+mismo control y no permite eludirlo.
 
-## Política por severidad
+La excepción no modifica el veredicto interno, no firma Gate 2 y no autoriza Gate 3 ni release.
+Un loop interno agotado se pausa para una decisión humana registrada. Nunca se transforma en
+`APPROVED` ni se repite sin límite.
 
-- **CRITICAL:** se corrige antes de Gate 2. No hay excepción de handoff.
-- **HIGH:** se corrige normalmente. Una excepción requiere decisión humana explícita, dueño,
+## Disposición por severidad
+
+- **CRITICAL:** se corrige antes de Gate 2. No admite excepción de handoff.
+- **HIGH:** se corrige normalmente. Una excepción necesita decisión humana explícita, dueño,
   destino y aceptación de riesgo. Gate 2 decide de forma independiente.
 - **MEDIUM:** se corrige o se acepta/difiere con dueño, destino y criterio de cierre antes del
   handoff.
 - **LOW:** se registra y se corrige, acepta o difiere con destino y criterio de cierre.
 
-Una disposición nunca borra evidencia. Un cambio de comportamiento o contrato se deriva al Spec
-Architect como Change Request, no se decide durante una remediación.
+Un cambio de comportamiento o contrato se deriva al Spec Architect como Change Request. No se
+decide durante una remediación y no se modifica el contrato congelado.
 
-## Historial inmutable de Gate 2 y rechazo
+## Archivo inmutable y transiciones tras Gate 2
 
-`registrar_gate2` archiva cada resultado bajo
-`gate2-history/attempt-NNN-<evaluated-sha>/`. La ruta se crea una vez y no se sobrescribe. El
-manifiesto conserva el puntero al último reporte; los anteriores quedan disponibles por intento y
-SHA, junto con los anexos que emitió el Gatekeeper.
+Cuando CI termina Gate 2, registrar el reporte descargado desde una ruta local inmutable:
 
-Tras un `REJECTED`, registrar el artefacto. Los intentos 1 y 2 vuelven a `AGENT_BUILDING`; el
-intento 3 pasa a `BLOCKED` y exige decisión humana. La remediación conserva el contrato congelado,
-parte del reporte archivado y actualiza el registro de findings. Un cambio de contrato abre un
-Change Request. Un `APPROVED` pasa a `CLIENT_SHOWCASE`, pero los MEDIUM/LOW abiertos siguen con
-su dueño y destino hasta su cierre.
+```bash
+uv run python -m scripts.sfgf.registrar_gate2 --feature FEAT-XXX --reporte /ruta/validation-report.json
+```
+
+`registrar_gate2` conserva el reporte y sus anexos bajo
+`gate2-history/attempt-NNN-<evaluated-sha>/`, actualiza el puntero `last_report_path` y el bloque
+Gate 2 de `feature-meta.yaml`. La ruta se crea una sola vez y no se sobrescribe. El reporte
+archivado es el punto de partida obligatorio de la remediación.
+
+Tras `REJECTED`, los intentos 1 y 2 vuelven a `AGENT_BUILDING`. El tercer rechazo pasa a
+`BLOCKED` y requiere decisión humana. Tras `APPROVED`, la Feature pasa a `CLIENT_SHOWCASE`; los
+hallazgos `MEDIUM` y `LOW` abiertos conservan dueño y destino hasta el cierre. El siguiente intento
+se ejecuta solo después de la remediación y de una nueva validación independiente.
 
 ## Aprendizajes operativos del ciclo
 
-- Cada tipo de informe tiene una ruta canónica única. El agregador lee solamente esas rutas y
+- Cada tipo de informe tiene una única ruta canónica. El agregador lee solamente esas rutas y
   marca `REVISE` de proceso si falta una, para no repetir ni confundir artefactos.
-- Un paso ejecuta solo su encargo. Los prompts no reabren SPEC ni amplían el alcance a partir de
-  contexto histórico o de un informe ajeno.
-- La auditoría XS usa su formato y alcance congelado: recomendaciones y deudas XS no se mezclan
-  con hallazgos de implementación o Gate 2.
-- Los informes XS deben ser breves, estructurados y reconciliar los totales; la evidencia extensa
-  va a sus artefactos, no al resumen.
-- Al agotar tres vueltas, el loop se pausa y deja decisión humana registrada. No se simula
-  `APPROVED`, no se repite sin límite y una excepción de handoff queda visible para Gate 2.
+- Un prompt ejecuta únicamente su encargo. El contexto histórico y los informes de otra etapa no
+  reabren SPEC ni amplían el alcance congelado.
+- La auditoría XS usa su alcance y formato congelados. Sus recomendaciones y deudas no se mezclan
+  con findings de implementación, revisión interna o Gate 2.
+- Los informes XS deben ser breves, estructurados y reconciliar sus totales. La evidencia extensa
+  queda en sus artefactos de auditoría, no en el resumen.
