@@ -6,9 +6,9 @@ import json
 import logging
 import re
 from collections.abc import Generator
+from datetime import date
 from typing import Annotated, Any
 
-from dateutil.parser import parse as parse_date
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
@@ -54,8 +54,10 @@ def _validar_content_type(content_type: str | None, correlation_id: str) -> JSON
             correlation_id=correlation_id,
         )
 
-    # Extraer media type (antes del primer ;)
-    media_type = content_type.split(";", 1)[0].strip()
+    # CR-03: Validar sintaxis completa de Content-Type
+    # Separar media type de parámetros
+    parts = content_type.split(";", 1)
+    media_type = parts[0].strip()
 
     # Debe ser application/json (case-insensitive)
     if not _RE_MEDIA_TYPE.fullmatch(media_type):
@@ -67,7 +69,29 @@ def _validar_content_type(content_type: str | None, correlation_id: str) -> JSON
             correlation_id=correlation_id,
         )
 
-    # Parámetros adicionales se ignoran (se aceptan charset, etc.)
+    # CR-03: Validar parámetros si existen
+    if len(parts) > 1:
+        params_part = parts[1].strip()
+        # Los parámetros deben tener formato name=value
+        # Permitir charset=utf-8 y otros parámetros válidos
+        if params_part:
+            # Validar cada parámetro
+            # CR-03: RFC 7230 token = 1*tchar (alphanum / !#$%&'*+-.^_`|~)
+            tchar = r"[a-zA-Z0-9!#$%&'*+\-.^_`|~]"
+            param_ptn = re.compile(f"^{tchar}+={tchar}+$")
+            # Dividir por ; para múltiples parámetros
+            param_strs = [p.strip() for p in params_part.split(";") if p.strip()]
+            for param_str in param_strs:
+                # Verificar que es un parámetro válido (name=value)
+                if not param_ptn.fullmatch(param_str):
+                    return crear_respuesta_error(
+                        status=422,
+                        code="ENTRADA_INVALIDA",
+                        title="Entrada inválida.",
+                        detail="La entrada no es válida.",
+                        correlation_id=correlation_id,
+                    )
+
     return None
 
 
@@ -115,6 +139,16 @@ async def alta_persona(
     # Leer y parsear body
     body = await request.body()
 
+    # CR-02: Verificar tamaño real del cuerpo (sin confiar en Content-Length)
+    if len(body) > _MAX_CUERPO:
+        return crear_respuesta_error(
+            status=413,
+            code="CUERPO_DEMASIADO_GRANDE",
+            title="Cuerpo demasiado grande.",
+            detail="El cuerpo excede el tamaño permitido.",
+            correlation_id=correlation_id,
+        )
+
     try:
         datos_json = _parsear_json_sin_duplicados(body)
     except (json.JSONDecodeError, ValueError):
@@ -138,9 +172,10 @@ async def alta_persona(
             correlation_id=correlation_id,
         )
 
-    # Convertir fecha_nacimiento de string a date usando fromisoformat
+    # CR-15: Usar date.fromisoformat según design.md, no dateutil.parser
+    # La validación de formato ya la hace Pydantic en el schema
     try:
-        fecha_nac = parse_date(entrada.fecha_nacimiento).date()
+        fecha_nac = date.fromisoformat(entrada.fecha_nacimiento)
     except Exception:
         return crear_respuesta_error(
             status=422,

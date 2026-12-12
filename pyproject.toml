@@ -59,8 +59,9 @@ select = ["E", "F", "I", "B", "UP", "S"]
 "src/alta_personas/modules/personas/presentation/router.py" = ["B008"]
 
 [tool.coverage.run]
-# Placeholder sin lógica (hasta que una Feature declare tablas; entonces se quita de acá): nadie lo importa.
-omit = ["src/alta_personas/shared/db.py"]
+# CR-15: shared/db.py tiene lógica real, no placeholder
+# Se quitó del omit para que cuente su cobertura
+omit = []
 
 [tool.mypy]
 strict = true

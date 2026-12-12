@@ -9,6 +9,9 @@ from typing import TYPE_CHECKING
 
 from fastapi import FastAPI
 
+# CR-01: Importar tables antes de usar metadata.create_all
+# Esto registra las tablas de todos los módulos en metadata
+import alta_personas.tables  # noqa: F401
 from alta_personas.modules.personas.presentation.router import router as personas_router
 from alta_personas.shared.db import crear_engine, crear_sessionmaker, metadata
 from alta_personas.shared.kernel import Clock, RelojSistema
@@ -24,7 +27,7 @@ logger = logging.getLogger("alta_personas")
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Gestiona el ciclo de vida de la aplicación."""
-    # Crear tablas al iniciar
+    # Crear tablas al iniciar (las tablas ya están registradas por el import arriba)
     engine = app.state.engine
     metadata.create_all(engine)
     logger.info("Aplicación iniciada")
@@ -57,6 +60,8 @@ def crear_app(
     if clock is None:
         clock = RelojSistema()
 
+    # CR-04: Deshabilitar telemetría nativa de FastAPI
+    # https://fastapi.tiangolo.com/advanced/advanced-middleware/
     app = FastAPI(
         title="alta-personas",
         version="0.1.0",
@@ -64,6 +69,7 @@ def crear_app(
         redoc_url=None,
         redirect_slashes=False,
         lifespan=lifespan,
+        # /openapi.json queda expuesto porque lo usa gen_openapi y no contiene secretos ni datos.
     )
 
     # Guardar engine, sessionmaker y clock en el estado

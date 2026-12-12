@@ -29,7 +29,7 @@ class MiddlewareCorrelacion(BaseHTTPMiddleware):
         # Guardar en el estado de la request
         request.state.correlation_id = correlation_id
 
-        # Verificar Content-Length si está presente (rechazo temprano)
+        # CR-02: Verificar Content-Length si está presente (rechazo temprano)
         content_length = request.headers.get("content-length")
         if content_length:
             try:
@@ -69,7 +69,7 @@ class MiddlewareCorrelacion(BaseHTTPMiddleware):
         # Agregar header de correlación
         response.headers["X-Correlation-ID"] = correlation_id
 
-        # Log sin datos de la persona, usando plantilla de ruta
+        # CR-06: Emitir log para todos los caminos (incluyendo 413 y 500)
         logger.info(
             "Petición procesada",
             extra={
@@ -94,5 +94,5 @@ def _obtener_path_template(request: Request) -> str:
     route: Any = request.scope.get("route")
     if route is not None and hasattr(route, "path"):
         return str(route.path)
-    # Fallback: usar el path pero sin query
-    return request.url.path
+    # CR-05: Usar etiqueta constante para rutas no resueltas, nunca el path recibido
+    return "<unmatched>"
