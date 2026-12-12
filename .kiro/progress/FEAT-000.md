@@ -27,24 +27,15 @@ updated_by: "update_progress"
 <!-- sfgf:generated:start -->
 - **Estado**: `AGENT_BUILDING`
 - **Tareas**: 0/9 tareas
-- **Último commit**: `276767f`
+- **Último commit**: `9600a0a`
 - **Tests**: 0/0 OK
 - **Gate 2**: intento 0 — `PENDING`
-- **Actualizado**: 2026-12-12T15:03:28+00:00
+- **Actualizado**: 2026-12-12T16:10:49+00:00
 <!-- sfgf:generated:end -->
-
-
-
-
-
-
-
-
-
 
 ## 2. Próximo paso
 
-Feature lista para Gate 2. Ejecutar `uv run python -m scripts.sfgf.lint_spec --feature FEAT-000 --cierre` y luego pasar a `INDEPENDENT_VALIDATION` en `feature-meta.yaml`.
+Corrección de findings de revisión interna completada. Feature lista para Gate 2. Ejecutar `uv run python -m scripts.sfgf.lint_spec --feature FEAT-000 --cierre` y luego pasar a `INDEPENDENT_VALIDATION` en `feature-meta.yaml`.
 
 ## 3. Decisiones tomadas
 > Decisiones de implementación no explícitas en `design.md`. Se pasan a `design.md` al cerrar la Feature.
@@ -64,6 +55,8 @@ Feature lista para Gate 2. Ejecutar `uv run python -m scripts.sfgf.lint_spec --f
 | D11 | PBT tests no fijan `max_examples`; usan perfil Hypothesis. | El perfil `gate` debe controlar los 500 ejemplos. | PROP-01-05 | 2026-12-12 |
 | D12 | El router verifica tamaño real del cuerpo después de leerlo, no solo Content-Length. | CR-02: El límite no debe depender del header. | REQ-01.5 | 2026-12-12 |
 | D13 | `app.py` importa `tables` antes del lifespan para registrar tablas en metadata. | CR-01: Evita error 500 por tabla inexistente en arranque limpio. | REQ-01.2 | 2026-12-12 |
+| D14 | El router decodifica UTF-8 estricto antes de parsear JSON, rechazando UTF-16/UTF-32. | CR-04: JSON debe estar codificado en UTF-8. | REQ-01.5 | 2026-12-12 |
+| D15 | Middleware usa try/except para garantizar log en errores 500. | CR-05: Emitir log de petición incluso en errores no manejados. | REQ-01.11 | 2026-12-12 |
 
 ## 4. Enfoques descartados
 > Para que la siguiente sesión no los vuelva a intentar.
@@ -76,6 +69,7 @@ Feature lista para Gate 2. Ejecutar `uv run python -m scripts.sfgf.lint_spec --f
 | Usar substring para detectar IntegrityError | Debe ser coincidencia exacta del mensaje. |
 | Usar `dateutil.parser` para fecha_nacimiento | design.md exige `date.fromisoformat`. |
 | Usar el path crudo como fallback en `_obtener_path_template` | CR-05: Filtra PII en logs. Usar `<unmatched>`. |
+| Mockear servicio con dependency_overrides para test 500 | TestClient de Starlette relanza excepciones después del handler. |
 
 ## 5. Bloqueos y preguntas abiertas
 | ID | Pregunta o bloqueo | Para quién | Estado |
@@ -88,6 +82,7 @@ Feature lista para Gate 2. Ejecutar `uv run python -m scripts.sfgf.lint_spec --f
 ## 7. Bitácora (últimas 10 entradas)
 | Fecha y hora (UTC) | Wave | Autor | Entrada |
 | :---: | :---: | :--- | :--- |
+| 2026-12-12T16:15:00Z | Corrección | Kiro | Corregidos findings adicionales de revisión interna (CR-04 a CR-16): UTF-16/UTF-32 rejection, log en 500, LogRecord inspection, JSON no objeto, claves duplicadas, 404/405 sin reflejar datos, postcondiciones unitarias. 93 tests, 92% cobertura. |
 | 2026-12-12T15:05:00Z | Corrección | Kiro | Corregidos 15 findings de revisión interna (CR-01 a CR-15): tables registration, body size bypass, Content-Type params, path template fallback, logs 413, date.fromisoformat, coverage omit. 80 tests, 92% cobertura. Commit 276767f. |
 | 2026-12-12T04:10:00Z | Corrección | Kiro | Corregidos 13 findings de revisión interna (CR-01 a CR-13): email regex/null, fecha piso 1900, Content-Type 256 bytes, IntegrityError exacto, PBT sin max_examples, router usa wiring, logs con plantilla de ruta. 72 tests, 92% cobertura. |
 | 2026-12-12T03:20:00Z | 4 | Kiro | PBTs implementados: PROP-01 a PROP-05 con Hypothesis. 56 tests pasan, 86.80% cobertura. Commit b0ca0ae. |

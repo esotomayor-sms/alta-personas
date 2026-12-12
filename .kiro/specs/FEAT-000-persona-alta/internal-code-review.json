@@ -1,0 +1,205 @@
+{
+  "verdict": "REVISE",
+  "findings": [
+    {
+      "id": "CR-01",
+      "severity": "MEDIUM",
+      "status": "confirmed",
+      "area": "request_size_limit",
+      "title": "El límite efectivo de 8.192 bytes se evalúa tarde y después de cargar todo el cuerpo",
+      "detail": "El middleware solo rechaza Content-Length declarado. Sin ese encabezado, el router ejecuta request.body() sin tope y recién luego mide el tamaño; cuerpos mayores pueden recibir 422 o 404 antes de 413, según Content-Type, query o ruta.",
+      "recommendation": "Contar los bytes recibidos envolviendo receive en el middleware, cortar en el byte 8.193 antes de enrutar y probar cuerpos en chunks sin Content-Length junto con ruta, query y Content-Type inválidos.",
+      "sources": ["review-a"]
+    },
+    {
+      "id": "CR-02",
+      "severity": "MEDIUM",
+      "status": "confirmed",
+      "area": "test_coverage",
+      "title": "La prueba del límite real no ejercita el camino sin Content-Length",
+      "detail": "El test anunciado para un cuerpo mayor a 8.192 bytes sin Content-Length usa json=, por lo que HTTPX agrega Content-Length y solo prueba el rechazo por encabezado.",
+      "recommendation": "Enviar el cuerpo por chunks sin Content-Length y verificar 413 en combinación con Content-Type inválido, query y ruta no coincidente.",
+      "sources": ["review-a"]
+    },
+    {
+      "id": "CR-03",
+      "severity": "LOW",
+      "status": "confirmed",
+      "area": "input_validation",
+      "title": "La validación de Content-Type no distingue correctamente parámetros válidos e inválidos",
+      "detail": "Rechaza parámetros válidos con quoted-string, como charset=\"utf-8\", aunque el contrato indica ignorar parámetros sintácticamente válidos. A la vez descarta segmentos vacíos y acepta sintaxis inválida como application/json;, application/json;;charset=utf-8 y application/json; ;charset=utf-8.",
+      "recommendation": "Parsear la sintaxis completa conservando segmentos vacíos: aceptar parámetros token=token y token=quoted-string válidos, y rechazar delimitadores vacíos, punto y coma terminal y parámetros malformados con 422 ENTRADA_INVALIDA.",
+      "sources": ["review-a", "review-b"]
+    },
+    {
+      "id": "CR-04",
+      "severity": "LOW",
+      "status": "confirmed",
+      "area": "input_validation",
+      "title": "El parser acepta cuerpos JSON codificados en UTF-16 o UTF-32",
+      "detail": "json.loads aplicado directamente a bytes autodetecta codificaciones UTF-16 y UTF-32, aunque el intercambio JSON del contrato debe usar UTF-8.",
+      "recommendation": "Decodificar el cuerpo con UTF-8 estricto antes de parsear JSON y responder 422 si la decodificación falla.",
+      "sources": ["review-a"]
+    },
+    {
+      "id": "CR-05",
+      "severity": "LOW",
+      "status": "confirmed",
+      "area": "logging_and_error_handling",
+      "title": "El camino 500 no emite la línea de log por petición",
+      "detail": "Cuando el caso de uso lanza, call_next propaga la excepción fuera del middleware de correlación y este no registra método, ruta plantilla, estado, duración y correlation_id.",
+      "recommendation": "Registrar la línea mínima por petición también en errores, por ejemplo con try/finally o capturando el error dentro del middleware.",
+      "sources": ["review-a"]
+    },
+    {
+      "id": "CR-06",
+      "severity": "LOW",
+      "status": "likely",
+      "area": "logging_and_error_handling",
+      "title": "Una excepción no controlada puede llegar al logger del servidor ASGI",
+      "detail": "ServerErrorMiddleware relanza la excepción después de emitir la respuesta, por lo que el servidor ASGI puede registrar su mensaje o traceback fuera de las reglas de redacción.",
+      "recommendation": "Evitar que excepciones no tratadas lleguen al logger del servidor o resolverlo explícitamente junto con la deuda operativa DEUDA-XS-01.",
+      "sources": ["review-a"]
+    },
+    {
+      "id": "CR-07",
+      "severity": "HIGH",
+      "status": "confirmed",
+      "area": "property_tests",
+      "title": "PROP-01 cubre un dominio y postcondiciones más estrechos que los declarados",
+      "detail": "Fija Hoy, limita nacimientos, genera Documento de modo no constructivo con descartes elevados y casi no cubre PASAPORTE con letras. No verifica conjunto exacto de claves, UUID canónico ni la fila persistida.",
+      "recommendation": "Generar constructivamente Hoy y Documentos de ambos tipos, eliminar descartes innecesarios y comprobar respuesta completa y exactamente una fila con los valores esperados.",
+      "sources": ["review-a"]
+    },
+    {
+      "id": "CR-08",
+      "severity": "HIGH",
+      "status": "confirmed",
+      "area": "property_tests",
+      "title": "PROP-02 no implementa el modelo declarativo de unicidad",
+      "detail": "Solo ejecuta dos Altas con el mismo DNI; no prueba secuencias, PASAPORTE, el mismo número con distinto tipo, conteo final de filas ni conservación de los datos de la primera Alta.",
+      "recommendation": "Implementar secuencias de 1 a 20 Altas sobre un pool de 1 a 4 Documentos de ambos tipos y contrastarlas con un modelo que compruebe estado final y primera Alta.",
+      "sources": ["review-a"]
+    },
+    {
+      "id": "CR-09",
+      "severity": "HIGH",
+      "status": "confirmed",
+      "area": "property_tests",
+      "title": "PROP-03 repite la fórmula de edad de producción y omite fronteras",
+      "detail": "El oráculo copia la fórmula de producción, fija Hoy y no cubre 29 de febrero, fechas futuras, años cercanos a 9999 ni ausencia de filas tras un 422.",
+      "recommendation": "Usar el oráculo independiente umbral(nac) de design.md, variar Hoy, añadir los ejemplos de frontera y verificar que el rechazo no cree filas.",
+      "sources": ["review-a"]
+    },
+    {
+      "id": "CR-10",
+      "severity": "HIGH",
+      "status": "confirmed",
+      "area": "property_tests",
+      "title": "PROP-04 no cubre las familias declaradas de entrada inválida ni la no mutación",
+      "detail": "Solo genera algunos valores de tipo_documento y una clave extra constante. Omite familias de campos, JSON, claves repetidas, Content-Type, query, 413, marcadores, encabezados y conteo de filas.",
+      "recommendation": "Implementar la estrategia completa de design.md, sembrar una Persona, inspeccionar cuerpo y encabezados contra un marcador y verificar ausencia de mutación.",
+      "sources": ["review-a"]
+    },
+    {
+      "id": "CR-11",
+      "severity": "HIGH",
+      "status": "confirmed",
+      "area": "property_tests",
+      "title": "PROP-05 no comprueba la ausencia de datos de Persona en logs",
+      "detail": "No instala un handler ni inspecciona LogRecord, y omite numero_documento, fecha_nacimiento, encabezados, variantes inválidas y 413, además de la configuración de loggers alta_personas.*.",
+      "recommendation": "Capturar mensaje, args y atributos extra de LogRecord para las variantes declaradas e inspeccionar la configuración de los loggers de la aplicación.",
+      "sources": ["review-a"]
+    },
+    {
+      "id": "CR-12",
+      "severity": "MEDIUM",
+      "status": "confirmed",
+      "area": "test_quality",
+      "title": "Los tests de logs no inspeccionan los datos efectivamente registrados",
+      "detail": "Los tests usan StreamHandler sin formato y solo observan el mensaje constante; no verifican args ni extras, que son donde se agregan los datos al LogRecord.",
+      "recommendation": "Inspeccionar LogRecord completos, incluidos mensaje, args y atributos extra.",
+      "sources": ["review-a"]
+    },
+    {
+      "id": "CR-13",
+      "severity": "HIGH",
+      "status": "confirmed",
+      "area": "test_quality",
+      "title": "Hay pruebas unitarias sin postcondiciones observables",
+      "detail": "Las pruebas de confirmación, rollback y reversión no comprueban llamadas transaccionales ni estado persistido; tampoco verifican que una Alta duplicada conserve intacta la fila previa.",
+      "recommendation": "Añadir aserciones exactas sobre confirmar, revertir, contenido de tabla y preservación de la primera fila.",
+      "sources": ["review-a"]
+    },
+    {
+      "id": "CR-14",
+      "severity": "MEDIUM",
+      "status": "confirmed",
+      "area": "test_quality",
+      "title": "Hay pruebas HTTP con resultados permisivos",
+      "detail": "Varios casos aceptan alternativas como 201 o 422, y 413, 422 o 500, por lo que no detectan regresiones del contrato ni prueban la frontera que declaran cubrir.",
+      "recommendation": "Fijar el estado y cuerpo esperados, y construir cada solicitud para que alcance el camino bajo prueba.",
+      "sources": ["review-a"]
+    },
+    {
+      "id": "CR-15",
+      "severity": "HIGH",
+      "status": "confirmed",
+      "area": "test_coverage",
+      "title": "REQ-01.11 y REQ-01.12 no tienen evidencia de prueba",
+      "detail": "No se fuerzan fallas en agregar o confirmar, ni una colisión de id que deba producir 500 y no 409; el handler 500 y el relanzamiento de IntegrityError no asociado a Documento no se ejecutan.",
+      "recommendation": "Agregar fallas controladas y colisiones de id que verifiquen ERROR_INTERNO, correlation_id y ausencia de filas persistidas.",
+      "sources": ["review-a"]
+    },
+    {
+      "id": "CR-16",
+      "severity": "MEDIUM",
+      "status": "confirmed",
+      "area": "test_coverage",
+      "title": "Faltan casos requeridos por design.md para validación, precedencia y errores",
+      "detail": "No hay cobertura suficiente para precedencia, claves duplicadas, JSON inválido o no objeto, validaciones de campos, correlación completa en errores, 404/405 con marcadores ni error de arranque sin filtrar configuración. REQ-01.13 permanece como deuda de plataforma no bloqueante.",
+      "recommendation": "Añadir pruebas concretas de esos casos con aserciones de ProblemDetails, correlation_id, no reflexión, persistencia y no mutación.",
+      "sources": ["review-a"]
+    },
+    {
+      "id": "CR-17",
+      "severity": "LOW",
+      "status": "confirmed",
+      "area": "test_architecture",
+      "title": "Las propiedades no ejercitan la composición de producción",
+      "detail": "Los PBT construyen una FastAPI propia y el fixture de integración sustituye el sessionmaker, en vez de usar crear_app y la composición real.",
+      "recommendation": "Crear los clientes PBT e integración mediante crear_app con SQLite y ClockFijo, respetando el lifespan y la configuración de producción.",
+      "sources": ["review-a"]
+    },
+    {
+      "id": "CR-18",
+      "severity": "LOW",
+      "status": "confirmed",
+      "area": "traceability",
+      "title": "Las marcas de trazabilidad de pruebas son inconsistentes",
+      "detail": "El pytestmark de PROP-01 se aplica a todo el módulo PBT, las marcas siguen la matriz vieja y existen pruebas sin marca o vinculadas a requisitos equivocados.",
+      "recommendation": "Asignar marcas req y prop por prueba y alinearlas con la matriz vigente de design.md.",
+      "sources": ["review-a"]
+    },
+    {
+      "id": "CR-19",
+      "severity": "LOW",
+      "status": "confirmed",
+      "area": "engineering_conformance",
+      "title": "El formato y las dependencias no están alineados con las convenciones declaradas",
+      "detail": "ruff format --check falla. Hay dependencias sin uso, dependencias usadas que no figuran en tech.md y ignores F401/I001 en tests que ocultan imports sin uso.",
+      "recommendation": "Formatear el archivo señalado, retirar dependencias e ignores innecesarios y actualizar tech.md si una dependencia aprobada sigue siendo necesaria.",
+      "sources": ["review-a"]
+    },
+    {
+      "id": "CR-20",
+      "severity": "LOW",
+      "status": "confirmed",
+      "area": "engineering_conformance",
+      "title": "El parser y las pruebas se apartan de decisiones declaradas de diseño",
+      "detail": "El router usa dateutil en lugar de date.fromisoformat, shared/db.py queda fuera de cobertura y la configuración de cobertura y trazabilidad no refleja por completo el steering.",
+      "recommendation": "Alinear implementación, cobertura y trazabilidad con design.md y steering, o actualizar formalmente las decisiones aprobadas cuando corresponda.",
+      "sources": ["review-a"]
+    }
+  ]
+}

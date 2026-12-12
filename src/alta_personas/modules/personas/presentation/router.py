@@ -96,7 +96,17 @@ def _validar_content_type(content_type: str | None, correlation_id: str) -> JSON
 
 
 def _parsear_json_sin_duplicados(body: bytes) -> dict[str, Any]:
-    """Parsea JSON detectando claves repetidas."""
+    """Parsea JSON detectando claves repetidas.
+
+    CR-04: Decodifica UTF-8 estricto antes de parsear JSON.
+    Rechaza cuerpos codificados en UTF-16 o UTF-32.
+    """
+    # CR-04: Decodificar UTF-8 estricto
+    try:
+        body_str = body.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError("Cuerpo no es UTF-8 válido") from None
+
     claves_vistas: set[str] = set()
 
     def detectar_duplicados(pares: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -108,7 +118,7 @@ def _parsear_json_sin_duplicados(body: bytes) -> dict[str, Any]:
             resultado[clave] = valor
         return resultado
 
-    data: dict[str, Any] = json.loads(body, object_pairs_hook=detectar_duplicados)
+    data: dict[str, Any] = json.loads(body_str, object_pairs_hook=detectar_duplicados)
     return data
 
 

@@ -61,15 +61,31 @@ class MiddlewareCorrelacion(BaseHTTPMiddleware):
 
         inicio = time.perf_counter()
 
-        # Procesar request
-        response = await call_next(request)
+        # CR-05: Emitir log para todos los caminos (incluyendo 500)
+        # Usar try/finally para garantizar el log incluso en errores
+        try:
+            response = await call_next(request)
+        except Exception:
+            # Log del error antes de propagar
+            duracion_ms = (time.perf_counter() - inicio) * 1000
+            logger.info(
+                "Petición procesada",
+                extra={
+                    "method": request.method,
+                    "path_template": _obtener_path_template(request),
+                    "status": 500,
+                    "duration_ms": round(duracion_ms, 2),
+                    "correlation_id": correlation_id,
+                },
+            )
+            raise
 
         duracion_ms = (time.perf_counter() - inicio) * 1000
 
         # Agregar header de correlación
         response.headers["X-Correlation-ID"] = correlation_id
 
-        # CR-06: Emitir log para todos los caminos (incluyendo 413 y 500)
+        # Log de petición procesada
         logger.info(
             "Petición procesada",
             extra={
