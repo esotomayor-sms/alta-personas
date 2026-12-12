@@ -12,18 +12,20 @@ sizing:
   pbt_properties_count: 5
   waves_count: 4
 lifecycle:
-  status: SPECIFYING
+  status: SPEC_APPROVED
   spec_version: 1.9.0
-  ears_analysis_clean: false
-  requirements_sha256: ''
+  ears_analysis_clean: true
+  requirements_sha256: 3fc04a683a4d22007b18d540008b13ffbe0b1910ce1345f0331b9064ecfee6c4
   gate_1_spec_signoff:
-    client_approved: false
-    client_approver: ''
-    client_approved_at:
-    architect_approved: false
-    architect_approver: ''
-    architect_approved_at:
-    mode:
+    client_approved: true
+    client_approver: Usuario autorizado
+    client_approved_at: '2026-12-12T02:02:43Z'
+    architect_approved: true
+    architect_approver: esotomayor-sms
+    architect_approved_at: '2026-12-12T02:02:47Z'
+    mode: delegado
+    client_delegated_by: esotomayor-sms
+    client_evidence: Autorización explícita del usuario en la solicitud de firmas Gate 1
   gate_2_antigravity_validation:
     verdict: PENDING
     attempts: 0
