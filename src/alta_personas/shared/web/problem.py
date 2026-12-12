@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -9,6 +10,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from alta_personas.shared.kernel import AppError
+
+logger = logging.getLogger("alta_personas")
 
 
 class ProblemDetails(BaseModel):
@@ -84,7 +87,14 @@ def registrar_handlers(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def handler_500(request: Request, exc: Exception) -> JSONResponse:
         correlation_id = getattr(request.state, "correlation_id", "desconocido")
-        # No registrar el mensaje de la excepción
+        # Registrar solo la clase de excepción y correlation_id, sin mensaje
+        logger.error(
+            "Error interno",
+            extra={
+                "correlation_id": correlation_id,
+                "exc_class": type(exc).__name__,
+            },
+        )
         return crear_respuesta_error(
             status=500,
             code="ERROR_INTERNO",

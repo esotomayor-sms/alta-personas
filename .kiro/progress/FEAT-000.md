@@ -27,11 +27,12 @@ updated_by: "update_progress"
 <!-- sfgf:generated:start -->
 - **Estado**: `AGENT_BUILDING`
 - **Tareas**: 0/9 tareas
-- **Último commit**: `b0ca0ae`
+- **Último commit**: `0c48c7c`
 - **Tests**: 0/0 OK
 - **Gate 2**: intento 0 — `PENDING`
-- **Actualizado**: 2026-12-12T03:20:22+00:00
+- **Actualizado**: 2026-12-12T03:59:21+00:00
 <!-- sfgf:generated:end -->
+
 
 
 
@@ -42,7 +43,7 @@ updated_by: "update_progress"
 
 ## 2. Próximo paso
 
-Feature lista para Gate 2. Ejecutar verificación de calidad final y pasar a `INDEPENDENT_VALIDATION`.
+Correcciones de revisión interna completadas (CR-01 a CR-13). Ejecutar `uv run ruff check .`, `uv run mypy src` y `uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85` para verificar calidad final. Si pasa, la Feature está lista para Gate 2.
 
 ## 3. Decisiones tomadas
 > Decisiones de implementación no explícitas en `design.md`. Se pasan a `design.md` al cerrar la Feature.
@@ -53,7 +54,13 @@ Feature lista para Gate 2. Ejecutar verificación de calidad final y pasar a `IN
 | D2 | El middleware de correlación también verifica `Content-Length` antes de procesar el cuerpo. | Optimización: rechaza `413` sin leer el cuerpo si el header declara más de 8KB. | REQ-01.5 | 2026-12-12 |
 | D3 | El router parsea JSON manualmente con `object_pairs_hook` para detectar claves duplicadas antes de Pydantic. | REQ-01.5 exige rechazar claves repetidas antes de la validación de esquema. | REQ-01.5 | 2026-12-12 |
 | D4 | `EntradaAltaPersona.tipo_documento` usa `Literal["DNI", "PASAPORTE"]` en lugar de `TipoDocumento` para compatibilidad con JSON. | Pydantic strict mode no coerciona strings a enums. | REQ-01.5 | 2026-12-12 |
-| D5 | El repositorio traduce `IntegrityError` a `DocumentoDuplicadoError` solo para la restricción `uq_personas_documento`. | Otros IntegrityError (ej. colisión de PK) deben ser 500. | REQ-01.3 | 2026-12-12 |
+| D5 | El repositorio traduce `IntegrityError` a `DocumentoDuplicadoError` solo para la restricción `uq_personas_documento` con mensaje exacto. | Otros IntegrityError (ej. colisión de PK) deben ser 500. | REQ-01.3 | 2026-12-12 |
+| D6 | Email usa `model_validator(mode="before")` para rechazar null explícito; ausente es válido. | requirements.md §1.1 exige distinguir null de ausencia. | REQ-01.5 | 2026-12-12 |
+| D7 | `fecha_nacimiento` valida con `date.fromisoformat()` y piso 1900-01-01. | requirements.md §1.1 exige formato ISO y límite inferior. | REQ-01.5 | 2026-12-12 |
+| D8 | `Content-Type` validado con máximo 256 bytes y media type case-insensitive. | requirements.md §1.1 exige validación completa. | REQ-01.5 | 2026-12-12 |
+| D9 | Middleware usa plantilla de ruta en logs, no path crudo. | Evita filtrar datos sensibles en URLs. | REQ-01.8 | 2026-12-12 |
+| D10 | Router delega composición en `wiring.obtener_alta_persona()`. | Cumple regla presentation → infrastructure prohibida. | Arquitectura | 2026-12-12 |
+| D11 | PBT tests no fijan `max_examples`; usan perfil Hypothesis. | El perfil `gate` debe controlar los 500 ejemplos. | PROP-01-05 | 2026-12-12 |
 
 ## 4. Enfoques descartados
 > Para que la siguiente sesión no los vuelva a intentar.
@@ -61,6 +68,9 @@ Feature lista para Gate 2. Ejecutar verificación de calidad final y pasar a `IN
 | Enfoque | Razón |
 | :--- | :--- |
 | Usar `TipoDocumento` directamente en `EntradaAltaPersona` | Pydantic strict mode no coerciona strings a enums. |
+| Validar email solo con longitud | requirements.md §1.1 exige regex completo. |
+| Usar `re.match` con `$` | Acepta salto de línea final; usar `re.fullmatch`. |
+| Usar substring para detectar IntegrityError | Debe ser coincidencia exacta del mensaje. |
 
 ## 5. Bloqueos y preguntas abiertas
 | ID | Pregunta o bloqueo | Para quién | Estado |
@@ -73,6 +83,7 @@ Feature lista para Gate 2. Ejecutar verificación de calidad final y pasar a `IN
 ## 7. Bitácora (últimas 10 entradas)
 | Fecha y hora (UTC) | Wave | Autor | Entrada |
 | :---: | :---: | :--- | :--- |
+| 2026-12-12T04:10:00Z | Corrección | Kiro | Corregidos 13 findings de revisión interna (CR-01 a CR-13): email regex/null, fecha piso 1900, Content-Type 256 bytes, IntegrityError exacto, PBT sin max_examples, router usa wiring, logs con plantilla de ruta. 72 tests, 92% cobertura. |
 | 2026-12-12T03:20:00Z | 4 | Kiro | PBTs implementados: PROP-01 a PROP-05 con Hypothesis. 56 tests pasan, 86.80% cobertura. Commit b0ca0ae. |
 | 2026-12-12T03:05:00Z | 4 | Kiro | Wave 4 completada: tests de integración (12/12 pasan), cobertura 87%, ruff y mypy pasan. Feature lista para Gate 2. |
 | 2026-12-12T02:40:00Z | 3 | Kiro | Wave 3 completada: implementación de AltaPersona, RepositorioPersonasSQL y router. Tests unitarios de servicio pasan (7/7). |

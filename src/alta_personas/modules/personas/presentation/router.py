@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Generator
 from typing import Annotated, Any
 
@@ -14,7 +15,6 @@ from fastapi.responses import JSONResponse
 from alta_personas.modules.personas.application.alta_persona import AltaPersona
 from alta_personas.modules.personas.application.dto import DatosAlta
 from alta_personas.modules.personas.domain.persona import TipoDocumento
-from alta_personas.modules.personas.infrastructure.repositorio_sql import RepositorioPersonasSQL
 from alta_personas.modules.personas.presentation.schemas import EntradaAltaPersona
 from alta_personas.shared.web.problem import crear_respuesta_error
 
@@ -22,17 +22,53 @@ logger = logging.getLogger("alta_personas")
 
 router = APIRouter(prefix="/personas", tags=["personas"])
 
+# Content-Type debe ser application/json (case-insensitive), máximo 256 bytes
+_MAX_CONTENT_TYPE_LEN = 256
+_RE_MEDIA_TYPE = re.compile(r"^application/json$", re.IGNORECASE)
 
-def obtener_alta_persona(request: Request) -> Generator[AltaPersona, None, None]:
-    """Obtiene el caso de uso AltaPersona con su repositorio."""
-    session = request.app.state.sessionmaker()
-    clock = request.app.state.clock
-    repositorio = RepositorioPersonasSQL(session)
+# El cuerpo real se limita en el middleware y al leer
+_MAX_CUERPO = 8192
 
-    try:
-        yield AltaPersona(repositorio, clock)
-    finally:
-        session.close()
+
+def _validar_content_type(content_type: str | None, correlation_id: str) -> JSONResponse | None:
+    """Valida Content-Type según contrato.
+
+    Returns None si es válido, o una respuesta 422 si es inválido.
+    """
+    if content_type is None:
+        return crear_respuesta_error(
+            status=422,
+            code="ENTRADA_INVALIDA",
+            title="Entrada inválida.",
+            detail="La entrada no es válida.",
+            correlation_id=correlation_id,
+        )
+
+    # Máximo 256 bytes
+    if len(content_type) > _MAX_CONTENT_TYPE_LEN:
+        return crear_respuesta_error(
+            status=422,
+            code="ENTRADA_INVALIDA",
+            title="Entrada inválida.",
+            detail="La entrada no es válida.",
+            correlation_id=correlation_id,
+        )
+
+    # Extraer media type (antes del primer ;)
+    media_type = content_type.split(";", 1)[0].strip()
+
+    # Debe ser application/json (case-insensitive)
+    if not _RE_MEDIA_TYPE.fullmatch(media_type):
+        return crear_respuesta_error(
+            status=422,
+            code="ENTRADA_INVALIDA",
+            title="Entrada inválida.",
+            detail="La entrada no es válida.",
+            correlation_id=correlation_id,
+        )
+
+    # Parámetros adicionales se ignoran (se aceptan charset, etc.)
+    return None
 
 
 def _parsear_json_sin_duplicados(body: bytes) -> dict[str, Any]:
@@ -55,22 +91,16 @@ def _parsear_json_sin_duplicados(body: bytes) -> dict[str, Any]:
 @router.post("")
 async def alta_persona(
     request: Request,
-    servicio: Annotated[AltaPersona, Depends(obtener_alta_persona)],
+    servicio: Annotated[AltaPersona, Depends(_obtener_alta_persona)],
 ) -> JSONResponse:
     """Da de alta una persona."""
     correlation_id: str = getattr(request.state, "correlation_id", "desconocido")
 
-    # Verificar Content-Type
-    content_type = request.headers.get("content-type", "")
-    media_type = content_type.split(";")[0].strip().lower()
-    if media_type != "application/json":
-        return crear_respuesta_error(
-            status=422,
-            code="ENTRADA_INVALIDA",
-            title="Entrada inválida.",
-            detail="La entrada no es válida.",
-            correlation_id=correlation_id,
-        )
+    # Verificar Content-Type (máximo 256 bytes, media type application/json)
+    content_type = request.headers.get("content-type")
+    error_ct = _validar_content_type(content_type, correlation_id)
+    if error_ct:
+        return error_ct
 
     # Verificar que no haya query parameters
     if request.url.query:
@@ -108,7 +138,7 @@ async def alta_persona(
             correlation_id=correlation_id,
         )
 
-    # Convertir fecha_nacimiento de string a date
+    # Convertir fecha_nacimiento de string a date usando fromisoformat
     try:
         fecha_nac = parse_date(entrada.fecha_nacimiento).date()
     except Exception:
@@ -139,3 +169,14 @@ async def alta_persona(
         content=resultado.model_dump(mode="json"),
         media_type="application/json",
     )
+
+
+def _obtener_alta_persona(request: Request) -> Generator[AltaPersona, None, None]:
+    """Obtiene el caso de uso AltaPersona desde wiring.py.
+
+    NOTA: Esta función delega en wiring.obtener_alta_persona para no duplicar
+    la composición ni importar infraestructura en presentation.
+    """
+    from alta_personas.wiring import obtener_alta_persona
+
+    yield from obtener_alta_persona(request)

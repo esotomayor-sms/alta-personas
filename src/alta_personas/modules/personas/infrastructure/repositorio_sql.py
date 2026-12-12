@@ -44,9 +44,13 @@ class RepositorioPersonasSQL:
             self._session.flush()
         except IntegrityError as exc:
             # SQLite reporta UNIQUE constraint failed con este mensaje exacto
+            # para la restricción uq_personas_documento
             orig_msg = str(exc.orig) if exc.orig else ""
-            expected = "UNIQUE constraint failed: personas.tipo_documento"
-            if expected in orig_msg:
+            # Mensaje exacto para (tipo_documento, numero_documento)
+            expected = (
+                "UNIQUE constraint failed: personas.tipo_documento, personas.numero_documento"
+            )
+            if orig_msg == expected:
                 raise DocumentoDuplicadoError() from None
             # Otros IntegrityError se relanzan (serán 500)
             raise
