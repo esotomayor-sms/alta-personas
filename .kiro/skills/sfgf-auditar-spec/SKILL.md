@@ -76,6 +76,10 @@ test -e "$LIMPIO" && echo "YA EXISTE"             # si existe, pará y preguntá
 mkdir -p "$LIMPIO/.kiro"
 cp <SPEC>/requirements.md <SPEC>/design.md "$LIMPIO/"
 cp <SPEC>/checklist-transversal.md "$LIMPIO/" 2>/dev/null || cp .kiro/spec-templates/checklist-transversal.md "$LIMPIO/"
+if [ -f <SPEC>/auditoria-xs-alcance.yaml ]; then
+  cp <SPEC>/auditoria-xs-alcance.yaml "$LIMPIO/"
+  sha256sum <SPEC>/auditoria-xs-alcance.yaml
+fi
 cp -r .kiro/steering "$LIMPIO/.kiro/steering"
 sed -n '/^## Prompt para la sesión del auditor/,/^## Qué garantiza y qué no/{//!p}' .kiro/prompts/auditar-spec.md > "$LIMPIO.prompt.md"
 find "$LIMPIO" -type f | sort; wc -l "$LIMPIO.prompt.md"
@@ -108,7 +112,14 @@ Abrí la ventana: `kiro -n "$LIMPIO"`. Después pedile a la persona, en este ord
    git diff --quiet $COMMIT -- <SPEC>/requirements.md <SPEC>/design.md && echo "contrato igual"
    ```
 
-4. Leé la línea final de totales y mostrale a la persona los `CRITICAL`, `HIGH`, `MEDIUM` y `LOW`. `N = CRITICAL + HIGH` son los bloqueantes. Si los totales no coinciden con los ítems, contalos y decilo. La persona confirma `N`.
+4. Si el clean-room recibió `auditoria-xs-alcance.yaml`, el informe debe seguir el bloque
+   `Formato obligatorio de informe XS` del prompt: declaración con SHA, Hallazgos, Deudas de
+   plataforma y Resultado. `N` cuenta exclusivamente `CRITICAL` y `HIGH` de
+   `CONTRADICCION_DIRECTA` que citen una decisión aprobada y dos pasajes incompatibles de
+   `requirements.md`, reproducidos literalmente. Una observación `FUNCIONAL` o
+   `PLATAFORMA` es recomendación o deuda: no la corrijas, no reabras el alcance y no la cuentes.
+   El registrador verifica el SHA, los totales y esa regla. Sin manifiesto, leé los totales de la
+   receta normal. La persona confirma el `N` calculado.
 5. Registrá (sin `--familia-constructor`: así compara contra el `wf-coder` del workflow):
 
    ```bash
@@ -121,7 +132,15 @@ Abrí la ventana: `kiro -n "$LIMPIO"`. Después pedile a la persona, en este ord
 
 ## Si quedan bloqueantes (D7)
 
-Contrastá cada `CRITICAL` y `HIGH` con la spec y presentá una tabla: hallazgo, si es real o falso positivo (con el porqué) y la corrección. Un hallazgo que viene de algo que el clean-room no tenía es un defecto de esta skill: informalo. La corrección la hace **otra sesión que la del auditor**. Qué invalida cada cambio: la auditoría está atada a `requirements.md` y `design.md`, y el análisis solo a `requirements.md`. Un cambio en `design.md` exige repetir `lint_spec`, el commit y esta skill; uno en `requirements.md` exige además repetir el análisis (Analyze Requirements y `registrar_analisis`). Cada ronda usa un clean-room nuevo y una sesión nueva del auditor. Anotá cuántas rondas hicieron falta.
+Para una Feature XS, solo se eleva una `CONTRADICCION_DIRECTA` registrada como bloqueante. Mostrá al
+Spec Architect los dos pasajes incompatibles reproducidos literalmente desde `requirements.md`,
+la decisión aprobada y las cláusulas citadas. El auditor no decide la corrección ni abre un Change
+Request: el Spec Architect decide si corresponde abrirlo.
+Las recomendaciones `FUNCIONAL` y las deudas `PLATAFORMA` quedan en la evidencia y no invalidan una
+auditoría sin contradicciones directas. Un hallazgo que viene de algo que el clean-room no tenía es
+un defecto de esta skill: informalo. Para otras tallas, cualquier corrección la hace **otra sesión**
+que la del auditor. Todo cambio de contrato exige una auditoría nueva; un cambio en `requirements.md`
+exige además repetir el análisis. Cada ronda usa un clean-room y una sesión nuevos.
 
 ## Al terminar
 

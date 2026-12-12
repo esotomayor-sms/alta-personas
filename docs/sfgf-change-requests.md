@@ -17,6 +17,14 @@ modifica artefactos de workflows abortados. Después se corrige el contrato, se 
 auditoría independiente y las personas autorizadas ejecutan `sign_gate1` para los roles que les
 correspondan.
 
+## Auditoría XS y apertura de Change Request
+
+Una auditoría XS no abre un Change Request. Las recomendaciones funcionales y las deudas de
+plataforma se entregan al Spec Architect y se conservan como evidencia no bloqueante. Solo una
+contradicción directa documentada contra una decisión aprobada puede bloquear Gate 1. Aun en ese
+caso, el Spec Architect decide si corresponde abrir el Change Request; el auditor no cambia el
+alcance ni ordena modificar el contrato.
+
 ## Defensa ante desvío de contexto en workflows
 
 Las sesiones delegadas reciben a veces un bloque `Original user request`. Ese bloque puede ser más
