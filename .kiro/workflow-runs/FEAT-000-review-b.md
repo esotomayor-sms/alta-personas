@@ -1,47 +1,44 @@
 Veredicto: REVISE
 
-# Validación estricta del transporte de Alta de Persona
+# Límite de cuerpo HTTP antes del buffering
 
-El Alta de Persona mantiene la separación prevista: el router convierte el cuerpo HTTP al esquema de entrada y DTO de aplicación, el caso de uso depende del puerto de dominio y `wiring.py` compone el repositorio SQL por petición. La validación de `Content-Type`, que es un encabezado consumido por la API, acepta delimitadores de parámetros sin ningún parámetro. Esto incumple la validación estricta de entradas exigida por `security-policies.md` y permite que solicitudes con `Content-Type` mal formado creen una Persona. Watch for: **confirmed** `application/json;` y `application/json;;charset=utf-8` reciben tratamiento de JSON válido en lugar de `422 ENTRADA_INVALIDA`.
+La composición usa el flujo `presentation → wiring → application → domain port → infrastructure`. Sin embargo, el límite de 8 KB solo se aplica de forma temprana cuando el cliente declara `Content-Length`; una carga transferida por streaming sin ese encabezado se acumula completa antes de que se devuelva el `413`. Esto contradice la política que exige evaluar el límite de tamaño sin leer cuerpos enormes.
 
-**Verdict**: NEEDS_CHANGES
+Watch for: **confirmado** — una solicitud sin `Content-Length` puede hacer que el proceso bufferice un cuerpo arbitrariamente grande antes de rechazarla con `413`, con riesgo de agotamiento de memoria.
+
+**Veredicto**: REVISE
 
 ## High-level view
 
-El control de transporte divide los parámetros de `Content-Type` por punto y coma y descarta los segmentos vacíos. Esa normalización convierte una sintaxis inválida en una solicitud aceptada, por lo que el límite de confianza del encabezado no es estricto.
+El diseño de capas usa el flujo `presentation → wiring → application → domain port → infrastructure`, sin dependencias inversas observadas. La validación del cuerpo divide el control en dos puntos: el middleware rechaza por `Content-Length` y el router valida el tamaño real. El segundo punto usa `await request.body()`, por lo que no conserva el límite de recursos cuando el tamaño no se anuncia de antemano.
 
 <details>
 <summary>Issues (1)</summary>
 
-1. **Delimitadores vacíos en `Content-Type`** — **confirmed**: rechazar los segmentos vacíos y el punto y coma terminal en `_validar_content_type`; agregar pruebas para `application/json;`, `application/json;;charset=utf-8` y `application/json; ;charset=utf-8`, todas con `422 ENTRADA_INVALIDA`.
+1. **Límite de cuerpo después del buffering** — **confirmado**: aplicar el límite mientras se consume el stream ASGI, o configurarlo en el servidor/proxy antes de que Starlette materialice el cuerpo. Agregar una prueba con transferencia por chunks y sin `Content-Length` que compruebe que el rechazo ocurre al cruzar 8 KB sin consumir el resto.
 
 </details>
 
 <details>
 <summary>Details</summary>
 
-## Sintaxis incompleta de Content-Type aceptada
+### Cuerpo sin `Content-Length` queda sin límite de recursos
 
-**confirmed**: `_validar_content_type` separa el valor por el primer `;` y luego construye `param_strs` con `if p.strip()`. El filtro elimina los parámetros vacíos antes de validar `name=value`. Por eso `application/json;` deja `params_part` vacío y se acepta; `application/json;;charset=utf-8` elimina el segmento vacío y también se acepta. Una ejecución contra la aplicación confirmó que el primer valor creó una Persona (`201`) y el segundo alcanzó la validación de negocio (`409 DOCUMENTO_DUPLICADO` por el mismo Documento), en vez de fallar por el encabezado.
+**Confirmado.** `MiddlewareCorrelacion.dispatch` solo rechaza temprano cuando `Content-Length` es un entero mayor que 8192. Si el encabezado no existe, la solicitud llega al router. Allí `alta_persona` llama a `await request.body()` y recién después compara `len(body)` contra `_MAX_CUERPO`. `Request.body()` reúne todos los chunks disponibles antes de que se ejecute esa comparación.
 
-`Content-Type` decide cómo se interpreta el cuerpo y por tanto es un encabezado que la Feature consume. La política exige validarlo estrictamente. El validador debe distinguir la ausencia de parámetros, que es válida, de un delimitador sin parámetro, que no lo es. También debe validar cada segmento conservando los vacíos, de modo que los tres valores inválidos respondan `422` sin leer ni procesar el cuerpo como una Alta.
+Una ejecución ASGI controlada confirmó el recorrido: una solicitud `POST /personas` sin `Content-Length`, con un primer chunk de 9000 bytes marcado como `more_body=True`, produjo `413` solo después de dos invocaciones a `receive()`. El segundo `receive()` no sería necesario si el límite se aplicara al primer chunk que ya excede 8 KB. Un cliente puede mantener el stream abierto o seguir enviando datos, haciendo que el proceso reserve memoria hasta que finalice la carga.
 
-Not tested: la cobertura actual comprueba media types y parámetros con forma `name=value`, pero no delimitadores vacíos. **confirmed**: agregar esos contraejemplos impide que el comportamiento inválido siga sin detección.
+El control debe moverse a un middleware ASGI que cuente los bytes de cada evento `http.request` y corte la recepción apenas supera 8192, preservando el `correlation_id` y el `ProblemDetails` de 413. Como alternativa de defensa en profundidad, el límite debe imponerse en el proxy o el servidor ASGI que recibe la conexión. La prueba actual sin `Content-Length` solo verifica el código de respuesta tras enviar el cuerpo completo; no verifica que la aplicación deje de leer al rebasar el límite.
 
 </details>
 
 <details>
 <summary>File map</summary>
 
-- `src/alta_personas/modules/personas/presentation/router.py` — valida el encabezado y procesa el cuerpo del Alta.
-- `src/alta_personas/modules/personas/presentation/schemas.py` — aplica el esquema estricto del payload.
-- `src/alta_personas/modules/personas/application/alta_persona.py` — ejecuta el caso de uso mediante el puerto de repositorio.
-- `src/alta_personas/modules/personas/domain/ports.py` — define la dependencia de aplicación hacia persistencia.
-- `src/alta_personas/modules/personas/infrastructure/repositorio_sql.py` — persiste con SQLAlchemy y traduce el Documento duplicado.
-- `src/alta_personas/wiring.py` — compone el servicio y el repositorio por petición.
-- `src/alta_personas/shared/web/correlation.py` — limita el cuerpo y evita registrar paths crudos.
-- `src/alta_personas/shared/web/problem.py` — genera errores RFC 7807 sin reflejar datos de entrada.
-- `tests/integration/test_persona_alta_api.py` — cubre la superficie HTTP existente; faltan los encabezados malformados señalados.
+- `src/alta_personas/shared/web/correlation.py` — límite temprano basado en `Content-Length` y correlación de solicitudes.
+- `src/alta_personas/modules/personas/presentation/router.py` — lectura completa del cuerpo y rechazo tardío por tamaño real.
+- `src/alta_personas/wiring.py` y `src/alta_personas/modules/personas/{domain,application,infrastructure,presentation}/` — flujo de dependencias revisado contra `structure.md`.
+- `tests/integration/test_cr_findings.py` — cobertura actual del cuerpo sin `Content-Length`.
 
 Diff completo: `git diff main -- src tests pyproject.toml`.
 

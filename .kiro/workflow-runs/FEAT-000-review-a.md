@@ -1,144 +1,185 @@
 Veredicto: REVISE
 
-# Alta de Persona por `POST /personas` con validación estricta y unicidad por Documento
+# Alta de Persona por `POST /personas`: revisión de lógica y de calidad de tests
 
-La Feature implementa el Alta de una Persona sobre FastAPI con las cuatro capas de `structure.md`: validación de forma en `presentation/`, Mayoría de edad como regla pura de `domain/`, unicidad del Documento delegada en la restricción `UNIQUE` de SQLite y un caso de uso que confirma una sola vez y revierte ante cualquier error. Un middleware genera el `correlation_id`, rechaza con `413` los `Content-Length` declarados mayores a 8.192 bytes y emite una línea de log por petición. La lógica de dominio y del caso de uso coincide con `design.md`. El problema principal está en los tests: la suite pasa (80 tests, 92 % de cobertura), pero las propiedades PBT verifican mucho menos que lo declarado en `design.md` §4, varios tests no tienen aserciones o aceptan cualquier resultado, y las cláusulas de falla inesperada no tienen ningún test.
+FEAT-000 implementa el Alta con las cuatro capas de `structure.md`: validación de forma en `presentation/`, Mayoría de edad pura en `domain/`, unicidad por `UNIQUE (tipo_documento, numero_documento)` traducida a `409`, y un solo `commit` con `revertir` ante cualquier error. Las sondas propias sobre el camino feliz, el `409`, la Mayoría de edad y el `500` (falla de `confirmar`, colisión forzada de `id`) no encontraron defectos; el defecto de lógica está en el límite de cuerpo. El problema principal está en los tests. La suite pasa (93 tests, 92 % de cobertura, ruff y mypy limpios), pero las propiedades PBT implementan una fracción de lo que declara `design.md` §4, varios tests unitarios e integraciones no tienen postcondición, y de 12 mutaciones deliberadas del código, 11 sobreviven a la suite completa.
 
-Watch for: PROP-01 a PROP-05 no implementan el enunciado ni la estrategia declarados, y PROP-03 usa como oráculo la misma fórmula de Edad que producción (confirmed); `REQ-01.11` y `REQ-01.12` no tienen test y el handler de `500` no se ejecuta nunca (confirmed); el límite real de 8.192 bytes se evalúa dentro del router, después de `Content-Type`, query y enrutamiento, y lee el cuerpo completo sin tope (confirmed).
+**Watch for**: el límite real de 8.192 bytes se aplica en el router después de leer el cuerpo entero, sin tope, y pierde la precedencia frente a `422`/`405` (confirmed). PROP-03 usa como oráculo la misma fórmula de Edad que producción y PROP-05 no captura ningún log (confirmed). Ninguna prueba ejercita el `500` ni cuenta filas tras un `422`, y un mutante que persiste a los menores de edad pasa la suite (confirmed).
 
 **Verdict**: NEEDS_CHANGES
 
 ## High-level view
 
-El límite de cuerpo está partido en dos lugares. El middleware solo mira `Content-Length`; la medición de los bytes reales ocurre en el router después de leer el cuerpo completo. Un cuerpo de más de 8.192 bytes sin `Content-Length` responde `422` o `404` según el `Content-Type`, la query o la ruta, en lugar de `413`, y además se carga entero en memoria.
+El cuerpo crudo se limita en dos lugares. El middleware rechaza con `413` solo cuando `Content-Length` declara más de 8.192 bytes. El conteo real ocurre en el handler de `POST /personas`, después de los chequeos de `Content-Type` y query y después de `await request.body()`, que lee todo lo recibido. Un cuerpo chunked o con `Content-Length` falso de 1 MiB se lee completo antes del `413`, y con `Content-Type` inválido o con `GET` responde `422` o `405` en lugar de `413`. Contradice `design.md` §3.2 (máximo 8.193 bytes consumidos, global antes de enrutar) y la precedencia de `requirements.md` §3.
 
-El parser de entrada difiere del contrato en dos bordes: rechaza `Content-Type` con parámetros entre comillas (`charset="utf-8"`), que el contrato manda ignorar, y acepta cuerpos en UTF-16. En el camino de `500` falta la línea de log por petición del middleware.
+El resto de la lógica sigue el contrato, salvo dos desvíos chicos: `Content-Type: application/json; charset="utf-8"` (parámetro entre comillas, sintácticamente válido) responde `422`, y el `405` sale sin encabezado `Allow`. Fuera del código de la app, Starlette relanza la excepción después de responder el `500`, así que Uvicorn la registrará con su mensaje y traceback; queda dentro de la deuda DEUDA-XS-01.
 
-Los PBT son la brecha más grande. PROP-01 fija Hoy en 2024-01-15, descarta el 33 % de los ejemplos con `assume` y casi nunca genera un PASAPORTE con letras; tampoco mira la tabla. PROP-02 prueba un único par de Altas DNI en lugar de una secuencia contra un modelo. PROP-03 reimplementa la fórmula de producción como oráculo y deja fuera el 29 de febrero, las fechas futuras y los años con umbral mayor a 9999. PROP-04 genera cuatro valores fijos de `tipo_documento` y claves extra, sin marcador, sin conteo de filas y sin las familias de `Content-Type`, query, JSON inválido, claves repetidas ni `413`. PROP-05 no captura logs aunque su nombre lo diga.
+Las cinco propiedades corren sobre una app armada a mano en el test (no `crear_app`), con Hoy fijo en `2024-01-15` aunque el contrato pide Hoy entre 1950 y 2100. PROP-01 descarta el 29 % de los ejemplos con `assume` y casi nunca genera pasaportes con letras. PROP-02 hace dos Altas con DNI, sin pool ni modelo. PROP-03 repite la fórmula de producción. PROP-04 cubre dos de las ~15 familias de mutación. PROP-05 no captura logs y busca en el `409` datos que esa petición nunca envió.
 
-Los tests unitarios y de integración tienen el mismo patrón: tests sin aserciones (`test_alta_persona_confirma_una_sola_vez`, `test_alta_persona_error_no_persiste`), tests que aceptan cualquier status (`in [201, 422]`, `in [413, 422, 500]`) y ninguna verificación de filas persistidas o no persistidas. La cobertura confirma ramas de validación que ningún test ejecuta: caracteres `C*`, nombres solo blancos, PASAPORTE inválido, fecha imposible, `Content-Type` ausente, JSON inválido, claves repetidas, el `413` por bytes reales y el handler de `500`.
+En los tests concretos hay un unitario sin ninguna aserción, otros dos cuyo nombre promete una postcondición que no verifican, y seis integraciones con aserciones que aceptan cualquier resultado (`in [201, 422]`, `in [413, 422, 500]`). Las cláusulas REQ-01.6, REQ-01.11, REQ-01.12 y REQ-01.13 no tienen ningún test que pueda fallar.
 
 <details>
-<summary>Issues (21)</summary>
+<summary>Issues (18)</summary>
 
-1. **Límite real fuera del middleware** (MEDIUM, confirmed) — un cuerpo de más de 8.192 bytes sin `Content-Length` responde `422` o `404` antes que `413`. Mover el conteo de bytes al middleware envolviendo `receive`, antes de enrutar.
-2. **Lectura del cuerpo sin tope** (MEDIUM, confirmed) — `await request.body()` acumula el cuerpo completo antes de medirlo. Cortar la lectura en el byte 8.193 como pide `design.md` §3.2.
-3. **Test de `413` real que no ejercita el camino** (MEDIUM, confirmed) — `test_cuerpo_sin_content_length_mayor_8192_responde_413` envía `Content-Length`. Enviar el cuerpo en chunks y combinarlo con `Content-Type` inválido, query y `/personas/`.
-4. **`Content-Type` con quoted-string rechazado** (LOW, confirmed) — `charset="utf-8"` da `422`. Aceptar `token=quoted-string` en los parámetros y agregar el caso al test.
-5. **Cuerpos UTF-16/UTF-32 aceptados** (LOW, confirmed) — `json.loads(bytes)` autodetecta la codificación. Decodificar como UTF-8 estricto y responder `422` si falla.
-6. **Sin línea de log por petición en el `500`** (LOW, confirmed) — el middleware no registra la petición cuando el caso de uso lanza. Registrar en un `try/finally` o mover el handler de `500` dentro del middleware.
-7. **Traceback relanzado al servidor ASGI** (LOW, likely) — `ServerErrorMiddleware` relanza la excepción y el servidor registra su mensaje. Resolver junto con `DEUDA-XS-01` o capturar la excepción dentro de la app.
-8. **PROP-01 más estrecha que lo declarado** (HIGH, confirmed) — Hoy fijo, nacimientos 1950-2005, sin conjunto exacto de claves, sin `str(UUID(id)) == id`, sin fila verificada, 33 % de descarte por `assume` y casi sin PASAPORTE con letras. Generar Hoy y el número según el tipo con alfabeto ASCII y consultar la tabla.
-9. **PROP-02 sin modelo** (HIGH, confirmed) — solo dos Altas DNI. Implementar la secuencia de 1 a 20 Altas sobre un pool de 1 a 4 Documentos de ambos tipos, con modelo, conteo final y datos de la primera Alta.
-10. **PROP-03 con el oráculo de producción** (HIGH, confirmed) — el test copia la fórmula de Edad. Usar el oráculo `umbral(nac)` de `design.md`, generar Hoy, cubrir hasta 9999-12-31, agregar los `@example` del 29 de febrero y verificar que el `422` no crea filas.
-11. **PROP-04 casi vacía** (HIGH, confirmed) — cuatro valores de `tipo_documento` y claves extra con valor constante. Implementar las familias de mutación declaradas con marcador `MRK`, Persona sembrada, conteo de filas, encabezados y la rama `413`.
-12. **PROP-05 sin captura de logs** (HIGH, confirmed) — no hay handler de logs, no se buscan `numero_documento` ni `fecha_nacimiento`, no se miran encabezados y la segunda aserción no puede fallar. Capturar `LogRecord` en el logger raíz con `DEBUG` e inspeccionar mensaje, `args` y extras para todas las variantes declaradas.
-13. **Tests de logs que solo ven el mensaje** (MEDIUM, confirmed) — `TestLogsSinDatos` y `TestCR06Logs413` usan `StreamHandler` sin formato y no miran `args` ni extras. Inspeccionar los `LogRecord` completos.
-14. **Tests unitarios sin aserciones** (HIGH, confirmed) — `test_alta_persona_confirma_una_sola_vez`, `test_alta_persona_error_no_persiste` y `test_alta_persona_error_revierte` no verifican nada observable. Afirmar la llamada a `revertir` y el estado de la tabla.
-15. **Tests que aceptan cualquier status** (MEDIUM, confirmed) — `in [201, 422]` y `in [413, 422, 500]` en Content-Type ausente, frontera de 8.192, cuerpo grande y lifespan. Fijar el status esperado y construir los casos para que lleguen a la rama que dicen probar.
-16. **`REQ-01.11` y `REQ-01.12` sin test** (HIGH, confirmed) — el handler de `500` y el relanzamiento de otros `IntegrityError` no se ejecutan nunca. Agregar las fallas forzadas en `agregar` y `confirmar` y la colisión de `id`, verificando `ERROR_INTERNO`, `correlation_id` y cero filas.
-17. **Casos de `design.md` §4 sin test** (MEDIUM, confirmed) — faltan precedencia, claves repetidas, JSON inválido, cuerpo no objeto, `C*`, solo blancos, PASAPORTE inválido, fechas imposibles, email largo, correlación en errores, `404`/`405` con marcadores y error de arranque. Agregarlos como tests concretos.
-18. **PBT fuera de `crear_app`** (LOW, confirmed) — los PBT arman su propia app y el fixture de integración reemplaza el `sessionmaker`. Construir el cliente con `crear_app(Settings(sqlite://), ClockFijo)`.
-19. **Marcas de trazabilidad incorrectas** (LOW, confirmed) — `pytestmark` aplica PROP-01 a todo el módulo, las marcas siguen la matriz vieja y hay tests sin marca. Alinear con la matriz vigente de `design.md`.
-20. **`ruff format --check` falla** (LOW, confirmed) — `tests/integration/test_cr_findings.py` no está formateado. Correr `uv run ruff format`.
-21. **Dependencias sin uso o sin declarar en `tech.md`** (LOW, confirmed) — `python-dateutil` y `types-python-dateutil` no se usan; `pydantic-settings` y `pytest-asyncio` no figuran en `tech.md` §1, y los ignores `F401`/`I001` ocultan imports sin uso en tests. Quitar lo que sobra y actualizar `tech.md`.
-
-`REQ-01.13` sigue sin prueba operacional; queda registrada como `DEUDA-XS-01` y no bloquea.
+1. **Límite de cuerpo real fuera del middleware** — el router lee el cuerpo completo sin tope y el `413` pierde contra `422`/`405`; mover el conteo al middleware envolviendo `receive` y cortar al byte 8.193 (confirmed).
+2. **Content-Type con parámetro entre comillas** — `charset="utf-8"` responde `422`; aceptar `quoted-string` en el valor del parámetro (RFC 9110 §5.6.6) (confirmed).
+3. **`405` sin `Allow`** — el handler descarta los headers de la `HTTPException`; propagar `Allow: POST` (confirmed).
+4. **Excepción relanzada al servidor ASGI** — Uvicorn registrará mensaje y traceback de cada `500`; registrar en DEUDA-XS-01 o silenciar `uvicorn.error` para excepciones ya manejadas (likely).
+5. **I/O síncrono en endpoint `async`** — `servicio.ejecutar` bloquea el event loop; ejecutarlo con `run_in_threadpool` (confirmed).
+6. **PBT fuera de `crear_app`** — `_crear_cliente_test` arma su propia FastAPI y su engine; usar `crear_app(Settings("sqlite://"), clock)` como pide `design.md` §4 (confirmed).
+7. **PROP-01 estrecha y con descarte alto** — Hoy fijo, nacimientos 1950–2005, 29 % de `assume`, 1 pasaporte con letras de 265, sin verificar fila, claves exactas ni `str(UUID(id)) == id`; generar el Documento según el tipo y verificar la tabla (confirmed).
+8. **PROP-02 sin modelo** — dos Altas DNI con el mismo número; implementar secuencias de 1 a 20 sobre un pool de 1 a 4 Documentos de ambos tipos con conteo final de filas y primera Alta conservada (confirmed).
+9. **PROP-03 tautológica** — el oráculo es la fórmula de producción y Hoy es fijo; usar el oráculo `umbral(nac)` de `design.md`, Hoy en 1950–2100, nacimientos hasta 9999-12-31, `@example` de 29 de febrero, y contar filas en el `422` (confirmed).
+10. **PROP-04 cubre dos familias** — solo `tipo_documento` (4 valores fijos) y clave extra; agregar el resto de las mutaciones, el marcador `MRK…`, la persona sembrada con conteo de filas, encabezados y la rama `413` (confirmed).
+11. **PROP-05 sin logs y con verificación vacía** — no hay handler de logs, el `409` se revisa contra datos de otra petición y `numero_documento` nunca se busca; capturar `LogRecord` en el logger raíz y buscar los Datos de la petición que produjo el error en cuerpo y encabezados (confirmed).
+12. **Tests unitarios sin postcondición** — `test_alta_persona_confirma_una_sola_vez` no tiene `assert`; `..._error_revierte` y `..._error_no_persiste` no verifican `revertir` ni filas; agregar las postcondiciones o borrarlos (confirmed).
+13. **Aserciones que aceptan cualquier resultado** — seis tests con `in [...]` o `or`, y dos cuyo nombre no coincide con lo que envían (Content-Type ausente, cuerpo sin `Content-Length`); fijar el status esperado y enviar la petición que el nombre describe (confirmed).
+14. **REQ-01.6 sin evidencia** — ningún test cuenta filas tras un `422`; agregar conteo con persona sembrada (confirmed).
+15. **REQ-01.11 y REQ-01.12 sin evidencia** — los tres tests marcados no fuerzan ningún `500`; forzar fallas en `agregar` y `confirmar` y la colisión de `id` con `uuid4` fijo, verificando cuerpo, `correlation_id`, filas y logs (confirmed).
+16. **Casos concretos de `design.md` §4 ausentes** — precedencia, campo faltante, tipo equivocado, JSON inválido, blancos, `C*`, pasaporte inválido, email > 254, fecha imposible, `AP_DATABASE_URL` inválida, correlación canónica en todos los status; agregarlos (confirmed).
+17. **Marcas de trazabilidad desalineadas** — marcas `req`/`prop` contra la matriz vieja, `pytestmark` PROP-01 en todo el módulo e integraciones sin marca; alinear con la matriz vigente de `design.md` (confirmed).
+18. **REQ-01.13 sin prueba operacional** — no hay test que inspeccione el despliegue ni capture registros con marcadores; mantenerlo en DEUDA-XS-01, no bloquea (confirmed).
 
 </details>
 
 <details>
 <summary>Details</summary>
 
-### Límite real de 8.192 bytes evaluado tarde y sin tope de lectura
+### El límite de 8.192 bytes se aplica en el router, después de leer todo
 
-`design.md` §3.2 pide que el middleware, "globalmente antes de enrutar", consuma como máximo 8.193 bytes cuando `Content-Length` falta o es falso. `MiddlewareCorrelacion` solo implementa la mitad declarada (`int(content_length) > LIMITE_CUERPO`). La medición real quedó en el handler del router:
+`MiddlewareCorrelacion` solo mira `Content-Length`. Si el header falta o declara 8.192 o menos, la petición sigue hasta el handler, que valida `Content-Type` y query y recién después lee y mide:
 
 ```python
-body = await request.body()          # lee todo, sin tope
-if len(body) > _MAX_CUERPO:          # recién acá el 413
+# presentation/router.py
+body = await request.body()          # lee todos los chunks recibidos
+if len(body) > _MAX_CUERPO:          # 413 recién acá
 ```
 
-y ese bloque corre después de `_validar_content_type` y del chequeo de query. Con un cuerpo de 9.000 bytes enviado en chunks (sin `Content-Length`), una prueba local dio `422` con `Content-Type: text/plain`, `422` con `?q=1` y `404` en `/personas/`. Solo con `application/json`, sin query y en la ruta correcta responde `413`. Eso viola la precedencia de `requirements.md` §3, donde `413` gana sobre `404`, `405` y `422` (confirmed). `request.body()` además acumula el cuerpo completo antes de medirlo, así que un cliente puede mandar megabytes en chunks y el proceso los guarda en memoria (confirmed por lectura; el tamaño exacto depende del servidor ASGI). El arreglo natural es envolver `receive` en el middleware, contar bytes y cortar en el 8.193.
+Lo comprobé con peticiones ASGI directas de 1 MiB en chunks (confirmed):
 
-El test que debería cubrir este camino no lo hace: `TestCR02BodySizeLimit.test_cuerpo_sin_content_length_mayor_8192_responde_413` usa `json=`, que hace que httpx envíe `Content-Length`, así que ejercita el rechazo por encabezado. La línea 144 de `router.py` figura sin cobertura.
+```text
+POST /personas, chunked, Content-Type: application/json  -> 413, 1.048.576 bytes consumidos
+POST /personas, Content-Length: 100 falso, 1 MiB real    -> 413, 1.048.576 bytes consumidos
+POST /personas, chunked, Content-Type: text/plain        -> 422
+GET  /personas, chunked                                   -> 405
+```
 
-### Camino de `500`: falta la línea de log y el servidor ve la excepción
+Hay tres desvíos. La memoria por petición no tiene tope, aunque `design.md` §3.2 dice «consume como máximo 8.193 bytes». La precedencia de `requirements.md` §3 pone el `413` antes que `404`/`405`/`422`. Y `security-policies.md` §3.3 pide no leer cuerpos enormes. La rama del router además no está cubierta por ningún test: el test `test_cuerpo_sin_content_length_mayor_8192_responde_413` usa `json=`, y httpx envía `Content-Length`, así que el que responde es el middleware. Si se anula la rama (mutante M3 abajo), la suite sigue verde. La corrección natural es envolver `receive` en el middleware, acumular hasta 8.193 bytes y responder `413` ahí, para todas las rutas.
 
-El handler de `Exception` lo instala Starlette en `ServerErrorMiddleware`, por fuera de `MiddlewareCorrelacion`. Cuando el caso de uso lanza, `call_next` propaga la excepción y el middleware no llega a su `logger.info("Petición procesada", ...)`. Una prueba local con un `500` forzado registró solo `"Error interno"` y ninguna línea de petición, contra `design.md` §5 ("una línea por petición con método, plantilla de ruta, status, duración y `correlation_id`") y el comentario `CR-06` del propio código (confirmed). Además, `ServerErrorMiddleware` relanza la excepción después de enviar la respuesta (`starlette/middleware/errors.py:186`), con lo que el servidor ASGI registra el traceback con su mensaje. `hide_parameters=True` evita que los valores SQL aparezcan, pero el diseño dice que la app no registra excepciones con su mensaje en ningún logger (likely; el destino concreto de ese traceback es parte de `DEUDA-XS-01`).
+### Desvíos menores del contrato HTTP
 
-### Bordes del parser: `Content-Type` entre comillas y cuerpos UTF-16
+`_validar_content_type` acepta parámetros `token=token` y nada más. `application/json; charset="utf-8"` es sintácticamente válido según RFC 9110 y `requirements.md` §1.1 dice que esos parámetros se ignoran, pero hoy responde `422` (confirmed, sondeado).
 
-El contrato ignora "parámetros sintácticamente válidos". `_validar_content_type` exige `token=token`, y RFC 9110 admite también `token=quoted-string`. `application/json; charset="utf-8"` responde `422` (confirmed por prueba local).
+`handler_405` construye un ProblemDetails nuevo y pierde el `Allow: POST` que Starlette pone en la `HTTPException`; la respuesta sale sin `Allow` (confirmed). RFC 9110 lo exige en el `405`. `design.md` §3.2 menciona «`Allow: POST`» pegado al `413` en la lista de códigos, lo que parece un error de redacción, así que conviene que el Spec Architect confirme a qué status corresponde.
 
-`json.loads(bytes)` detecta UTF-16 y UTF-32 por sí mismo. Una Entrada de Alta válida codificada en UTF-16 respondió `201` en una prueba local (confirmed). RFC 8259 §8.1 exige UTF-8 para JSON intercambiado entre sistemas, y con UTF-16 el límite de 8.192 bytes admite la mitad de caracteres. Decodificar como UTF-8 estricto antes de `json.loads` lo cierra.
+El endpoint es `async def` y llama a `servicio.ejecutar`, que hace `INSERT` y `COMMIT` síncronos sobre SQLite en el hilo del event loop (confirmed). Bajo carga concurrente, cada Alta bloquea a todas las demás peticiones mientras dura su I/O. El endpoint necesita `await request.body()`, así que no puede pasar a `def`; la salida es `await run_in_threadpool(servicio.ejecutar, datos)`.
 
-### PROP-01 y PROP-02: estrategias más estrechas que lo declarado
+### Fallas inesperadas: el `500` de la app cumple y el servidor ASGI relanza
 
-PROP-01 declara Hoy generado entre 1950 y 2100, `fecha_nacimiento` desde 1900 hasta Hoy menos 18 años, el conjunto exacto de claves, `str(UUID(id)) == id` y "exactamente una fila más, con esos valores". El test usa siempre `_crear_cliente_test()` con Hoy 2024-01-15, nacimientos entre 1950 y 2005, no compara el conjunto de claves, no verifica la forma canónica del id y no consulta la tabla (confirmed). El número de documento se genera con `st.one_of(st_dni_numero(), st_pasaporte_numero())` independiente del tipo y se filtra con `assume`. Midiendo la estrategia con 2.000 ejemplos, el descarte fue de 33 %, por encima del 20 % de `testing-tdd.md` §2, y solo uno de los ejemplos aceptados fue un PASAPORTE con letras, porque `st_pasaporte_numero` usa las categorías Unicode `Lu` y `Nd` y casi nunca produce ASCII (confirmed). En la práctica, PASAPORTE se prueba con números de DNI.
+Las sondas con `confirmar` lanzando `OperationalError` y con colisión forzada de `id` no muestran defectos dentro de la app. Fuera de ella, `ServerErrorMiddleware` de Starlette 1.10 siempre relanza la excepción después de enviar la respuesta («We always continue to raise the exception», `starlette/middleware/errors.py:183`). Bajo Uvicorn eso termina en `uvicorn.error` con «Exception in ASGI application», mensaje y traceback (likely, no lo ejecuté con Uvicorn). Con `hide_parameters=True` los parámetros SQL no aparecen, pero el mensaje sí, y `design.md` §5 promete que el `500` se registra sin mensaje ni traceback. Encaja en DEUDA-XS-01; conviene registrarlo ahí.
 
-PROP-02 declara secuencias de 1 a 20 Altas sobre un pool de 1 a 4 Documentos, con los dos tipos, pares de mismo número y distinto tipo, un modelo en el test, conteo final de filas igual a Documentos distintos y conservación de los datos de la primera Alta. El test hace exactamente dos Altas DNI con el mismo número y verifica el `409` (confirmed). No hay modelo, PASAPORTE ni conteo de filas, así que `REQ-01.4` ("no persistir ningún cambio") no tiene evidencia en la propiedad que la matriz le asigna.
+### Las propiedades PBT no implementan lo que `design.md` §4 declara
 
-### PROP-03: el oráculo es la fórmula de producción
+Todas las propiedades usan `_crear_cliente_test()`, que arma una `FastAPI` propia con su propio engine en lugar de `crear_app`, y ninguna le pasa un Hoy: siempre es `2024-01-15`. `st_hoy()` está definida y no se usa. Con eso, ninguna propiedad cubre el dominio temporal declarado (Hoy entre 1950-01-01 y 2100-12-31), y un cambio en la composición de `crear_app` (orden de middleware, handlers, engine con `hide_parameters`) no lo detectaría ninguna propiedad.
+
+En PROP-01, `numero_documento` se genera con independencia del tipo y se filtra con `assume`. Hypothesis reportó 500 válidos y 208 inválidos con el perfil `gate`, un 29 % de descarte cuando `testing-tdd.md` §2 pone el máximo en 20 %. El alfabeto del pasaporte es `Lu`/`Nd` Unicode, y casi todo lo que sobrevive al `fullmatch` ASCII son números de DNI: en una muestra de 500 ejemplos, 1 de 265 pasaportes aceptados tenía una letra. `fecha_nacimiento` va de 1950 a 2005 en lugar de 1900 a Hoy menos 18. La propiedad no verifica el conjunto exacto de claves ni `str(UUID(id)) == id`, y no mira la tabla, así que REQ-01.1 («persistir exactamente una Persona nueva con los valores recibidos») no tiene evidencia PBT.
+
+PROP-02 hace exactamente dos Altas DNI con el mismo número y verifica `201` y luego `409`. No hay secuencia de 1 a 20 Altas, ni pool de 1 a 4 Documentos, ni modelo, ni PASAPORTE, ni pares de igual número con distinto tipo, ni conteo final de filas, ni verificación de que la fila conserva la primera Alta.
+
+PROP-03 calcula lo esperado así:
 
 ```python
-# test
 edad = hoy.year - fecha_nacimiento.year
 if (hoy.month, hoy.day) < (fecha_nacimiento.month, fecha_nacimiento.day):
     edad -= 1
-# producción (persona.py)
-edad = hoy.year - fecha_nacimiento.year
-if (hoy.month, hoy.day) < (fecha_nacimiento.month, fecha_nacimiento.day):
-    edad -= 1
 ```
 
-`design.md` define el oráculo como `umbral(nac)`, con el 1 de marzo para nacidos un 29 de febrero y la rama `nac.year + 18 > 9999`, y dice explícitamente "no usa la fórmula de Edad de producción". `testing-tdd.md` §2 prohíbe repetir la fórmula de producción (confirmed). Un error compartido por ambas copias pasaría. Hoy está fijo en 2024-01-15 (que no es 28 de febrero ni 1 de marzo), `delta_dias` cubre de 1924 a 2024, faltan los `@example` del 29 de febrero y de `9999-12-31`, y no se verifica que el `422` no cree filas (confirmed). El `pytest.skip` para años menores a 1900 nunca se alcanza con ese rango.
+Es la fórmula de `exigir_mayoria_de_edad` copiada línea por línea, cuando `design.md` exige el oráculo `umbral(nac)` y aclara que «no usa la fórmula de Edad de producción». `testing-tdd.md` §2 lo prohíbe. Además, con Hoy fijo en 15 de enero, la frontera del 29 de febrero no se puede ejercitar, el rango de nacimientos va de 1924 a 2024 en lugar de 1900 a 9999 y faltan los `@example` de 29 de febrero y de `9999-12-31`. El `pytest.skip` para años anteriores a 1900 nunca se alcanza con ese rango. Tampoco cuenta filas en la rama `422`.
 
-### PROP-04 y PROP-05: propiedades casi vacías
+PROP-04 tiene dos tests. El primero usa `st.one_of` de cuatro `st.just` y Hypothesis lo agotó en 4 ejemplos, así que en la práctica es un test parametrizado. El segundo genera claves extra y comprueba que `"valor_secreto"` no aparezca, pero no verifica que la clave extra tampoco aparezca, cuando REQ-01.7 cubre «valores ni claves». No hay marcador `MRK…`, ni Persona sembrada con conteo de filas, ni chequeo de encabezados. Faltan todas las demás familias: campo ausente, tipo equivocado, string vacío, solo blancos o largo, caracteres `C*`, `numero_documento` y `fecha_nacimiento` inválidos, email inválido o largo, cuerpo que no es objeto o no es JSON, claves repetidas, `Content-Type`, query y la rama `413`.
 
-PROP-04 tiene dos tests. El primero genera `tipo_documento` de un `st.one_of` de cuatro `st.just`, o sea cuatro casos posibles; el segundo genera claves extra con un valor constante `"valor_secreto"` y solo busca ese valor, no la clave (confirmed). Falta todo el resto declarado: marcador `MRK`+`token_hex`, Persona sembrada y conteo de filas, encabezados de la respuesta, campo ausente, tipo equivocado, strings vacíos, solo blancos, largos 101-1000, caracteres `C*`, `numero_documento` y `fecha_nacimiento` inválidos generados, email inválido o largo, cuerpo no objeto o no JSON, claves repetidas, las familias de `Content-Type`, query y la rama `413`. Las cláusulas `REQ-01.6` y `REQ-01.7` quedan sin evidencia generativa.
+PROP-05 se llama «no aparecen en logs ni errores» y no instala ningún handler de logs. En el caso `409`, la segunda petición envía `"Otro"`/`"Nombre"`, y el test busca en esa respuesta el nombre, apellido y email de la primera Alta. Un `409` que reflejara los datos de su propia petición pasaría. `numero_documento`, el único dato compartido entre las dos peticiones, no se busca, y los encabezados no se revisan. En el caso de menor de edad, la comparación es `nombre_menor != valor` por igualdad exacta contra cada campo, así que un `detail` como `"Juan no es mayor"` pasaría. Faltan las variantes inválida y `413`, y la inspección de configuración de los loggers `alta_personas.*`.
 
-PROP-05 se llama `test_datos_no_aparecen_en_logs_ni_errores` pero no instala ningún handler de logs (confirmed). En el `409` busca nombre, apellido y email en el cuerpo, pero no `numero_documento` ni `fecha_nacimiento`, ni los encabezados. El segundo test compara con `!=` el nombre contra cada campo de ProblemDetails, que son textos fijos: la aserción no puede fallar mientras los textos sean fijos. Faltan las variantes inválida y `413` con marcadores y la inspección de la configuración de los loggers `alta_personas.*`.
+### Mutantes que sobreviven a la suite completa
 
-Los dos únicos tests de logs fuera de los PBT (`TestLogsSinDatos` y `TestCR06Logs413`) usan un `StreamHandler` sin formato, que solo vuelca el mensaje constante `"Petición procesada"`. No miran `args` ni los atributos extra de cada `LogRecord`, que es donde el código pone datos (confirmed). El de `CR-06` acepta `"413" in logs or ... or "Petición procesada" in logs`.
+Para medir si los tests pueden fallar, apliqué 12 mutaciones de a una sobre una copia del código y corrí `tests/unit`, `tests/integration` y `tests/properties` completos (perfil `dev`). La línea base da 82 passed. Solo M10 hizo fallar algún test:
 
-### Tests unitarios e integración sin aserciones útiles
+```text
+M1  nombre/apellido acepta caracteres C*                     sobrevive
+M2  nombre/apellido acepta solo blancos                      sobrevive
+M3  sin 413 por tamaño real en el router                     sobrevive
+M4  log INFO con numero_documento y nombre en extra          sobrevive
+M5  409 con header X-Doc = numero_documento                  sobrevive
+M6  500 con code "X" en lugar de ERROR_INTERNO               sobrevive
+M7  AltaPersona no llama a revertir()                        sobrevive
+M8  email sin límite de 254 code points                      sobrevive
+M9  PASAPORTE acepta minúsculas                              sobrevive
+M10 Mayoría de edad a los 17                                 4 failed
+M11 Content-Type ausente aceptado                            sobrevive
+M12 commit antes de validar edad (menor persiste + 422)      sobrevive
+```
 
-En `test_alta_persona_servicio.py`, `test_alta_persona_confirma_una_sola_vez` no tiene ninguna aserción; `test_alta_persona_error_no_persiste` termina con el comentario "verificado implícitamente por el rollback"; `test_alta_persona_error_revierte` no verifica que se llame a `revertir` ni que no queden filas (confirmed). Ninguno consulta la tabla. El test de duplicado no comprueba que la fila original siga intacta.
+M4 y M5 son fugas de Datos de la Persona a logs y encabezados de error (REQ-01.8 y REQ-01.10) que la suite no detecta. M12 persiste a un menor de edad y devuelve `422`, una violación directa de REQ-01.6, y nada falla. M7 sobrevive en parte porque `session.close()` también hace rollback, pero el test unitario que dice verificar `revertir` tampoco lo detecta.
 
-En `test_persona_alta_api.py`, `test_content_type_ausente_responde_422` acepta `[201, 422]` y en realidad envía `application/json` porque usa `json=`; `test_cuerpo_exacto_8192_bytes_responde_201` arma un `nombre` de miles de caracteres y acepta `[201, 422]`, así que siempre recibe `422` y no prueba la frontera; `test_cuerpo_mayor_8192_bytes_responde_413_o_500` acepta `500`; `test_crear_app_lifespan_crea_tablas` acepta `422` (confirmed). Varios tests de app se limitan a `assert app is not None` o `hasattr`.
+### Tests concretos vacíos o que aceptan cualquier resultado
 
-### Cláusulas y casos de `design.md` §4 sin test
+En `tests/unit/test_alta_persona_servicio.py`, `test_alta_persona_confirma_una_sola_vez` no tiene ninguna aserción; el comentario reconoce que «si no hay error, pasó». `test_alta_persona_error_revierte` solo comprueba que el `RuntimeError` se propaga, sin mirar `revertir`. `test_alta_persona_error_no_persiste` termina con «verificado implícitamente por el rollback» y no cuenta filas. Los tests de `TipoDocumento`, `Documento`, los campos de `Persona` y los atributos de las clases de error verifican asignaciones de dataclass y constantes; no fallan por ningún cambio de comportamiento.
 
-`REQ-01.11` y `REQ-01.12` no tienen ningún test: no hay falla forzada en `agregar` ni en `confirmar`, ni colisión de `id` que deba dar `500` y no `409`. La cobertura lo confirma: `problem.py` 89-98 (handler de `500`) y `repositorio_sql.py` 56 (relanzar otros `IntegrityError`) nunca se ejecutan (confirmed). También faltan la precedencia (inválida + duplicada da `422`; menor + duplicada da `422`), claves JSON repetidas, JSON inválido, cuerpo no objeto, `Content-Type` ausente, caracteres `C*`, solo blancos, PASAPORTE inválido, fechas imposibles, email de más de 254, `correlation_id` del cuerpo igual al del encabezado en `409`/`413`/`422`/`500`, `404` y `405` con marcadores, y el error de arranque con `AP_DATABASE_URL` inválido sin el valor (confirmed por lectura y por las líneas sin cobertura de `router.py`, `schemas.py`, `db.py` y `settings.py`). `REQ-01.13` no tiene prueba operacional; el informe XS la registra como `DEUDA-XS-01`, así que no bloquea por sí misma.
+En integración, estos tests aceptan cualquier resultado o no envían la petición que su nombre describe:
 
-### Composición distinta a producción en los tests
+```text
+test_content_type_ausente_responde_422         envía Content-Type (httpx con json=), acepta 201 o 422
+test_cuerpo_exacto_8192_bytes_responde_201      nombre de ~7.900 caracteres, siempre 422, acepta 201 o 422
+test_cuerpo_mayor_8192_bytes_responde_413_o_500 acepta 413, 422 o 500
+test_crear_app_lifespan_crea_tablas             acepta 201 o 422
+test_404_no_refleja_query_ni_headers            acepta 404 o 422
+test_413_emite_log                              pasa con cualquier línea "Petición procesada"
+test_cuerpo_sin_content_length_mayor_8192_...   httpx envía Content-Length, prueba el otro camino
+```
 
-`design.md` §4 pide probar sobre `crear_app`. Los PBT arman su propia `FastAPI` en `_crear_cliente_test` copiando el registro de middleware, handlers y router, y el fixture `app` de integración reemplaza `app.state.sessionmaker` por uno sin `autoflush=False` ni `expire_on_commit=False` (confirmed). Un cambio en `crear_app` o `crear_sessionmaker` no lo detecta ningún PBT.
+`TestLogsSinDatos` usa un `StreamHandler` con el formato por defecto, que solo imprime el mensaje; los atributos `extra` del `LogRecord` no se inspeccionan (por eso M4 sobrevive). El fixture `app` de `test_persona_alta_api.py` reemplaza `app.state.engine` y `app.state.sessionmaker` por los suyos, así que esos tests tampoco ejercitan `crear_engine` ni `crear_sessionmaker`. Los tests de `test_cr_findings.py` sí usan `crear_app` con `TestClient` y son la evidencia más sólida de la suite, junto con `test_duplicado_conserva_primera_fila`, que sí verifica la fila original.
 
-### Trazabilidad, formato y dependencias
+### Cláusulas sin un test que pueda fallar
 
-El módulo PBT aplica `pytestmark = pytest.mark.prop("FEAT-000:PROP-01")` a todos sus tests, así que PROP-02 a PROP-05 quedan también marcadas como PROP-01. Las marcas siguen la matriz vieja que el informe XS ya señaló (PROP-02 → `REQ-01.2`, PROP-03 → `REQ-01.1`/`REQ-01.3`), los tests unitarios de menor de edad y de rollback marcan `REQ-01.3` y `REQ-01.4` en lugar de `REQ-01.5` y `REQ-01.12`, y los tests de `404`, `405`, correlación y PASAPORTE no tienen marca (confirmed). `uv run ruff format --check .` falla en `tests/integration/test_cr_findings.py`. El diff agrega `python-dateutil` y `types-python-dateutil`, que ningún módulo importa, y suma `pydantic-settings` y `pytest-asyncio` sin actualizar `tech.md` §1 (confirmed). `pyproject.toml` también agrega `F401` e `I001` a los ignores de `tests/**`, lo que oculta los imports sin uso de los tests (`MagicMock`, `select`, `crear_app`, `io` en el PBT).
+REQ-01.6 no tiene ningún test que cuente filas después de un `422`; el único test marcado con REQ-01.6 (PROP-04) no consulta la base. REQ-01.11 y REQ-01.12 tienen tres tests marcados (`test_500_emite_log_con_correlation_id`, `test_handler_500_registra_error`, `test_integrity_error_ajeno_a_documento_es_500`) y ninguno provoca un `500`: los dos primeros hacen un Alta válida y el tercero termina sin aserción después del primer `201`. La cobertura lo confirma: `problem.py` 89–98 (`handler_500`) y `correlation.py` 68–81 (rama de excepción del middleware) no se ejecutan en ningún test. Mis sondas muestran que el comportamiento es correcto hoy, pero nada lo protege (M6).
+
+De la lista de `design.md` §4 «Verificación de las cláusulas fuera de las propiedades» faltan además: la precedencia (Entrada inválida y duplicado a la vez, menor y duplicado a la vez), campo obligatorio ausente, tipo JSON equivocado, JSON sintácticamente inválido, nombres solo blancos o con `C*`, pasaporte inválido, email de más de 254, fecha imposible (`2023-02-29`), `AP_DATABASE_URL` inválida con y sin prefijo `sqlite:` (`db.py` 41 y 56–57 sin cubrir), la revisión de la fila guardada por cada tipo con y sin email, y `X-Correlation-ID` canónico e igual al del cuerpo en `201`, `404`, `405`, `409`, `413`, `422` y `500`. REQ-01.13 no tiene prueba operacional; el manifiesto la registra como DEUDA-XS-01, así que no la cuento como bloqueante.
+
+### Trazabilidad y cambios ajenos al Alta
+
+Las marcas siguen la matriz vieja que la auditoría final ya señaló como inconsistente: PROP-02 marca REQ-01.2, PROP-03 marca REQ-01.1 y REQ-01.3, y los tests unitarios de menor de edad marcan REQ-01.3, cuando la matriz vigente de `design.md` traza PROP-02 a REQ-01.3/.4, PROP-03 a REQ-01.5/.6 y la Mayoría de edad a REQ-01.5. El `pytestmark = prop("FEAT-000:PROP-01")` de módulo agrega PROP-01 a todos los tests del archivo. Varios tests de integración (`404`, `405`, correlación, pasaporte, CR-01, CR-03, CR-14) no tienen marca `req`.
+
+La rama incluye además tooling del framework que no es parte del Alta: `scripts/sfgf/xs_audit_scope.py`, `open_spec_version.py`, cambios a `registrar_auditoria_spec.py`, `tests/unit/test_xs_audit_scope.py` y `docs/sfgf-xs-audit-policy.md`. No los revisé.
 
 </details>
 
 <details>
 <summary>File map</summary>
 
-- `src/alta_personas/app.py`: `crear_app` con engine, sessionmaker y clock en `app.state`, lifespan con `create_all`.
-- `src/alta_personas/main.py`, `wiring.py`, `tables.py`: punto de entrada, composición por request y registro de tablas.
-- `src/alta_personas/shared/kernel.py`, `settings.py`, `db.py`: `Clock`, `AppError`, `Settings` con `SecretStr`, `crear_engine` con `hide_parameters`.
-- `src/alta_personas/shared/web/correlation.py`: `correlation_id`, `413` por `Content-Length`, línea de log.
+- `src/alta_personas/app.py`: `crear_app` con engine, sessionmaker y clock en `app.state`, `create_all` en lifespan, docs apagadas, `redirect_slashes=False`.
+- `src/alta_personas/main.py`: punto de entrada con `Settings.desde_entorno()`.
+- `src/alta_personas/wiring.py`: sesión por request y `AltaPersona`.
+- `src/alta_personas/tables.py`: registra `tabla_personas`.
+- `src/alta_personas/shared/kernel.py`: `Clock`, `RelojSistema`, `AppError`.
+- `src/alta_personas/shared/settings.py`: `Settings` con `database_url: SecretStr`, `ConfiguracionInvalida`.
+- `src/alta_personas/shared/db.py`: `crear_engine` (solo `sqlite:`, `hide_parameters`, `StaticPool` para `sqlite://`) y `crear_sessionmaker`.
+- `src/alta_personas/shared/web/correlation.py`: correlation_id, `413` por `Content-Length` declarado, log por petición.
 - `src/alta_personas/shared/web/problem.py`: ProblemDetails y handlers de `AppError`, `404`, `405`, `500`.
-- `src/alta_personas/modules/personas/domain/*`: `Persona`, `Documento`, Mayoría de edad, errores y puerto.
-- `src/alta_personas/modules/personas/application/*`: `AltaPersona`, `DatosAlta`, `PersonaDTO`.
-- `src/alta_personas/modules/personas/infrastructure/*`: tabla `personas` y `RepositorioPersonasSQL`.
-- `src/alta_personas/modules/personas/presentation/*`: router con `Content-Type`, query, `413` real, JSON sin duplicados; `EntradaAltaPersona`.
+- `src/alta_personas/modules/personas/domain/persona.py`: `TipoDocumento`, `Documento`, `Persona`, errores y `exigir_mayoria_de_edad`.
+- `src/alta_personas/modules/personas/domain/ports.py`: `RepositorioPersonas`.
+- `src/alta_personas/modules/personas/application/alta_persona.py`: caso de uso con un solo commit y `revertir`.
+- `src/alta_personas/modules/personas/application/dto.py`: `DatosAlta` y `PersonaDTO`.
+- `src/alta_personas/modules/personas/infrastructure/tabla_personas.py`: tabla con `uq_personas_documento`.
+- `src/alta_personas/modules/personas/infrastructure/repositorio_sql.py`: insert, traducción del `IntegrityError` del Documento.
+- `src/alta_personas/modules/personas/presentation/schemas.py`: `EntradaAltaPersona` estricta.
+- `src/alta_personas/modules/personas/presentation/router.py`: `POST /personas`, `Content-Type`, query, `413` real, parser sin duplicados.
 - `tests/properties/test_persona_alta_pbt.py`: PROP-01 a PROP-05.
-- `tests/unit/test_persona_dominio.py`, `test_alta_persona_servicio.py`: dominio y caso de uso.
-- `tests/integration/test_persona_alta_api.py`, `test_cr_findings.py`: API completa y correcciones CR.
-- `pyproject.toml`: dependencias nuevas, ignores de ruff, `asyncio_mode`.
+- `tests/unit/test_persona_dominio.py`, `tests/unit/test_alta_persona_servicio.py`: dominio y caso de uso.
+- `tests/integration/test_persona_alta_api.py`, `tests/integration/test_cr_findings.py`: API completa.
+- `docs/uvicorn-command.md`: comando Uvicorn con `--no-access-log`.
+- `pyproject.toml`, `uv.lock`: `omit = []` de cobertura, dependencias.
+- `scripts/sfgf/*`, `tests/unit/test_xs_audit_scope.py`, `docs/sfgf-*.md`, `.kiro/**`: tooling y documentos del framework, fuera de esta revisión.
 
-Diff completo: `git diff main -- src tests pyproject.toml`.
+Diff completo: `git diff main` en `feat/FEAT-000-persona-alta`.
 
 </details>
