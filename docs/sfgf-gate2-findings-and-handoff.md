@@ -1,5 +1,8 @@
 # Hallazgos de implementación y handoff a Gate 2
 
+> Guía operativa relacionada: [ciclo operativo SF-GF](sfgf-operating-cycle.md). Gate 2 se ejecuta
+> exclusivamente en CI sobre una rama limpia; esta documentación no autoriza una ejecución local.
+
 ## Registro, alcance y creación
 
 Cada Feature crea con `new_feature` el registro versionado

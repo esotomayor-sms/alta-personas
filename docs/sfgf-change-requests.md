@@ -1,5 +1,9 @@
 # Change Requests de especificación SF-GF
 
+> Para los resultados permitidos cuando un loop queda pausado, ver el
+> [ciclo operativo SF-GF](sfgf-operating-cycle.md). Un Change Request es la única salida cuando
+> la corrección cambia el comportamiento o el contrato.
+
 Un Change Request sobre una Feature que ya pasó Gate 1 no reutiliza sus firmas. La Feature pasa a
 `BLOCKED`, vuelve a `SPECIFYING`, y se abre una versión nueva antes de editar el contrato:
 

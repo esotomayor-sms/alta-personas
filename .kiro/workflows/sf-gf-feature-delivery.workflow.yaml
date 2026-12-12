@@ -36,9 +36,9 @@ steps:
       Archivá la evidencia canónica que dejó una corrida anterior antes de usar cualquier
       veredicto. Ejecutá exactamente:
         uv run python -m scripts.sfgf.archive_workflow_artifacts --feature {{feature_id}} --phase setup
-      El helper lee la spec_version y mueve solo design/internal review y los dos informes canónicos
-      a {{worktree_path}}/.kiro/workflow-runs/_archive/{{feature_id}}/<spec_version>/setup/, sin
-      sobrescribir evidencia ni tocar .agents/tasks. Verificá su salida antes de continuar.
+      Si falla, detenete: no muevas archivos a mano, no sigas enlaces simbólicos y no toques
+      .agents/tasks. El control archiva solo los informes canónicos de esta Feature bajo
+      .kiro/workflow-runs/_archive/{{feature_id}}/<spec_version>/setup.
 
       Después ejecutá
         uv run python -m scripts.sfgf.set_status --feature {{feature_id}} --to AGENT_BUILDING
@@ -126,10 +126,9 @@ steps:
           Antes de iniciar la revisión paralela de esta iteración, en {{worktree_path}} ejecutá
           exactamente:
             uv run python -m scripts.sfgf.archive_workflow_artifacts --feature {{feature_id}} --phase before-review
-          El helper mueve el internal-code-review.json y ambos informes canónicos de la iteración
-          anterior a {{worktree_path}}/.kiro/workflow-runs/_archive/{{feature_id}}/<spec_version>/iteration-NNN/.
-          Verificá su salida. No continúes si el comando falla. Las rutas canónicas quedan vacías:
-          los dos revisores deben crear sus informes actuales, no reutilizar evidencia archivada.
+          Si falla, detenete. Este control archiva solo los informes canónicos actuales de esta
+          Feature en una ruta iteration-NNN versionada, deja vacías las rutas canónicas para esta
+          iteración, rechaza enlaces simbólicos y no toca .agents/tasks. No archives archivos a mano.
 
       - type: parallel
         id: dual-model-internal-reviews
@@ -149,7 +148,9 @@ steps:
               {{worktree_path}}/.kiro/workflow-runs/{{feature_id}}-review-a.md; la primera línea del
               archivo es `Veredicto: APROBADO` o `Veredicto: REVISE`. Antes de informar éxito, volvé
               a leer esa ruta y verificá que el informe actual existe, tiene el veredicto y no es una
-              referencia a evidencia archivada.
+              referencia a evidencia archivada. Validá además el archivo que acabás de escribir:
+                uv run python -m scripts.sfgf.validar_informe_revision --report .kiro/workflow-runs/{{feature_id}}-review-a.md
+              Si falla, escribí un informe válido o reportá error; no declares éxito.
 
           - type: step
             id: review-arch-and-security
@@ -164,7 +165,9 @@ steps:
               {{worktree_path}}/.kiro/workflow-runs/{{feature_id}}-review-b.md; la primera línea del
               archivo es `Veredicto: APROBADO` o `Veredicto: REVISE`. Antes de informar éxito, volvé
               a leer esa ruta y verificá que el informe actual existe, tiene el veredicto y no es una
-              referencia a evidencia archivada.
+              referencia a evidencia archivada. Validá además el archivo que acabás de escribir:
+                uv run python -m scripts.sfgf.validar_informe_revision --report .kiro/workflow-runs/{{feature_id}}-review-b.md
+              Si falla, escribí un informe válido o reportá error; no declares éxito.
 
       - type: step
         id: aggregate-internal-reviews
@@ -173,15 +176,16 @@ steps:
         artifacts:
           internal_review: "{{worktree_path}}/{{spec_dir}}/internal-code-review.json"
         prompt: >
-          En {{worktree_path}}, leé los dos informes actuales en sus rutas canónicas absolutas:
-          {{artifacts.review_a}} y {{artifacts.review_b}}. Si cualquiera no existe, no empieza
-          exactamente con `Veredicto: APROBADO` o `Veredicto: REVISE`, o no puede leerse, la
-          revisión no ocurrió: escribí en {{spec_dir}}/internal-code-review.json un JSON válido con
-          `{"verdict": "REVISE", "findings": [...]}` y un único hallazgo de proceso. No consolides
-          ni declares APPROVED. Si ambos son válidos, consolidalos en esa misma ruta con
-          `{"verdict": "APPROVED" | "REVISE", "findings": [...]}`. Antes de informar éxito, volvé a
-          leer el JSON canónico y verificá que corresponde a esta iteración; solo su `APPROVED`
-          satisface la barrera fileCheck del bucle.
+          En {{worktree_path}}, validá primero las rutas canónicas actuales {{artifacts.review_a}} y
+          {{artifacts.review_b}}, sin seguir enlaces:
+            uv run python -m scripts.sfgf.validar_informe_revision --report .kiro/workflow-runs/{{feature_id}}-review-a.md
+            uv run python -m scripts.sfgf.validar_informe_revision --report .kiro/workflow-runs/{{feature_id}}-review-b.md
+          Si falta cualquiera o alguno es inválido, la revisión no ocurrió: escribí en
+          {{spec_dir}}/internal-code-review.json exactamente JSON válido con `"verdict": "REVISE"`
+          y un hallazgo de proceso. No consolides ni declares APPROVED. Si ambos son válidos,
+          consolidá esas dos rutas canónicas en {{spec_dir}}/internal-code-review.json con
+          {"verdict": "APPROVED" | "REVISE", "findings": [...]}. La única ruta hacia el
+          handoff es un JSON actual con `"verdict": "APPROVED"` que satisface el fileCheck.
 
   - type: step
     id: commit-and-handoff

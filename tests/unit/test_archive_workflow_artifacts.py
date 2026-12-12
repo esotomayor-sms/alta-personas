@@ -93,3 +93,34 @@ def test_never_touches_unrelated_task_artifacts(workspace: tuple[Path, Path]) ->
     archive_workflow_artifacts.archivar("FEAT-999", "before-review")
 
     assert task_artifact.read_text(encoding="utf-8") == "preserve"
+
+
+def test_rejects_symlinked_canonical_report_without_following_it(
+    workspace: tuple[Path, Path],
+) -> None:
+    root, spec = workspace
+    external = root / "outside.json"
+    external.write_text("preserve", encoding="utf-8")
+    report = spec / "internal-code-review.json"
+    report.symlink_to(external)
+
+    with pytest.raises(archive_workflow_artifacts.ArchiveError, match="enlace simbólico"):
+        archive_workflow_artifacts.archivar("FEAT-999", "before-review")
+
+    assert external.read_text(encoding="utf-8") == "preserve"
+    assert report.is_symlink()
+
+
+def test_rejects_spec_outside_the_repository(
+    workspace: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, _ = workspace
+    external = root.parent / "external-spec"
+    external.mkdir()
+    (external / "feature-meta.yaml").write_text(
+        "lifecycle:\n  spec_version: 2.3.4\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(archive_workflow_artifacts, "find_spec", lambda _: external)
+
+    with pytest.raises(archive_workflow_artifacts.ArchiveError, match="fuera del repositorio"):
+        archive_workflow_artifacts.archivar("FEAT-999", "setup")

@@ -47,4 +47,6 @@ acotado sobre los hallazgos, reproducible y medible.
 Al subir el commit, CI ejecuta una nueva validación independiente. Los auditores no reciben el
 reporte ni el historial anterior: auditan el código completo como está. Un `REJECTED` en los
 intentos 1 y 2 vuelve la Feature a `AGENT_BUILDING`; el tercero la deja en `BLOCKED` para una
-decisión humana. El veredicto anterior no se reutiliza.
+decisión humana. El veredicto anterior no se reutiliza. La clasificación del hallazgo y las
+alternativas humanas finitas se documentan en `docs/sfgf-operating-cycle.md`: una remediación no
+puede convertir `REVISE` en `APPROVED` ni cambiar el contrato.

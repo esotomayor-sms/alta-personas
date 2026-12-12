@@ -28,7 +28,18 @@ class ArchiveError(Exception):
 
 
 def _dentro_de(raiz: Path, ruta: Path) -> None:
+    """Rechaza rutas externas y enlaces, incluso en directorios intermedios."""
     raiz_resuelta = raiz.resolve()
+    ruta_absoluta = ruta.absolute()
+    try:
+        partes = ruta_absoluta.relative_to(raiz.absolute()).parts
+    except ValueError as exc:
+        raise ArchiveError(f"ruta fuera del repositorio: {ruta}") from exc
+    actual = raiz
+    for parte in partes:
+        actual /= parte
+        if actual.is_symlink():
+            raise ArchiveError(f"no se admite un enlace simbólico: {actual}")
     ruta_resuelta = ruta.resolve()
     if raiz_resuelta != ruta_resuelta and raiz_resuelta not in ruta_resuelta.parents:
         raise ArchiveError(f"ruta fuera del repositorio: {ruta}")
@@ -57,8 +68,7 @@ def _siguiente_iteracion(destino: Path) -> int:
     return max(numeros, default=0) + 1
 
 
-def _candidatos(raiz: Path, spec: Path, feature_id: str, fase: str) -> list[Path]:
-    runs = raiz / ".kiro" / "workflow-runs"
+def _candidatos(spec: Path, runs: Path, feature_id: str, fase: str) -> list[Path]:
     if fase == "setup":
         return [
             spec / "design-review.json",
@@ -79,25 +89,26 @@ def archivar(feature_id: str, fase: str) -> list[Path]:
         raise ArchiveError(f"fase inválida: {fase}")
 
     raiz = repo_root().resolve()
-    spec = find_spec(feature_id)
-    if spec is None:
+    spec_original = find_spec(feature_id)
+    if spec_original is None:
         raise ArchiveError(f"no existe la spec de {feature_id}")
-    spec = spec.resolve()
-    _dentro_de(raiz, spec)
+    _dentro_de(raiz, spec_original)
+    spec = spec_original.resolve()
 
     meta = load_yaml(spec / "feature-meta.yaml")
     version = str((meta.get("lifecycle") or {}).get("spec_version") or "")
     if not version:
         raise ArchiveError("feature-meta.yaml no contiene lifecycle.spec_version")
 
-    archivo_raiz = raiz / ".kiro" / "workflow-runs" / "_archive" / feature_id / version
+    runs = raiz / ".kiro" / "workflow-runs"
+    archivo_raiz = runs / "_archive" / feature_id / version
     _dentro_de(raiz, archivo_raiz)
     if fase == "before-review":
         archivo_raiz = archivo_raiz / f"iteration-{_siguiente_iteracion(archivo_raiz):03d}"
     else:
         archivo_raiz = archivo_raiz / "setup"
 
-    candidatos = _candidatos(raiz, spec, feature_id, fase)
+    candidatos = _candidatos(spec, runs, feature_id, fase)
     existentes = [ruta for ruta in candidatos if ruta.exists() or ruta.is_symlink()]
     if not existentes:
         return []
@@ -107,8 +118,8 @@ def archivar(feature_id: str, fase: str) -> list[Path]:
     destinos: list[Path] = []
     for origen in existentes:
         _dentro_de(raiz, origen)
-        if origen.is_symlink():
-            raise ArchiveError(f"no se archiva un enlace simbólico: {origen}")
+        if origen.is_symlink() or not origen.is_file():
+            raise ArchiveError(f"no se archiva un archivo regular: {origen}")
         destino = _destino_libre(archivo_raiz / origen.name)
         _dentro_de(raiz, destino)
         origen.rename(destino)

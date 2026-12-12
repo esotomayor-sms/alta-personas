@@ -67,7 +67,7 @@ def _ejecucion_en_kiro() -> list[str]:
         '    click PRE "../workflows/sf-gf-feature-delivery.workflow.yaml" "Abrir receta"',
         '    click DESIGN "../../scripts/sfgf/validar_workflow.py" "Abrir validador de receta"',
         '    click TDD "../../scripts/sfgf/archive_workflow_artifacts.py" "Abrir archivo de evidencia"',
-        '    click AGG "../../scripts/sfgf/check_workflow.py" "Abrir control de familias"',
+        '    click AGG "../../scripts/sfgf/validar_informe_revision.py" "Abrir validador de informes"',
         '    click CR "../../docs/sfgf-change-requests.md" "Abrir proceso de Change Request"',
         '    click GATE2 "../../docs/sfgf-gate2-findings-and-handoff.md" "Abrir handoff e historial"',
         '    click REMEDY "../prompts/remediar-gate2.md" "Abrir receta de remediación"',
@@ -127,8 +127,9 @@ def _ejecucion_en_kiro() -> list[str]:
         "[`check_workflow`](../../scripts/sfgf/check_workflow.py) conserva la separación de "
         "familias de modelos.",
         "- **Artefactos:** cada revisor escribe y relee exclusivamente "
-        "`<Feature>-review-a.md` o `<Feature>-review-b.md`; la primera línea debe ser "
-        "`Veredicto: APROBADO` o `Veredicto: REVISE`.",
+        "`<Feature>-review-a.md` o `<Feature>-review-b.md`; cada uno ejecuta el validador "
+        "[`validar_informe_revision`](../../scripts/sfgf/validar_informe_revision.py) y su "
+        "primera línea debe ser `Veredicto: APROBADO` o `Veredicto: REVISE`.",
         "- **Salida, condición y estado:** faltante o formato inválido es evidencia de proceso y "
         "nunca se interpreta como aprobación. La Feature sigue en `AGENT_BUILDING` hasta que el "
         "agregador decida.",
@@ -137,8 +138,9 @@ def _ejecucion_en_kiro() -> list[str]:
         "",
         "- **Entrada:** los dos informes actuales, no evidencia archivada.",
         "- **Acción y responsable:** `wf-review-aggregator` valida ambos y escribe "
-        "`internal-code-review.json`. Si falta cualquiera, registra un único finding de proceso "
-        "con `REVISE`; si existen, consolida `APPROVED` o `REVISE`.",
+        "`internal-code-review.json`. Si falta cualquiera o el validador rechaza su formato, "
+        "registra un único finding de proceso con `REVISE`; si ambos son válidos, consolida "
+        "`APPROVED` o `REVISE`.",
         "- **Salida y condición:** `APPROVED` es la única salida que cruza el `fileCheck`. "
         "`REVISE` vuelve al loop mientras haya pases.",
         "- **Al agotar tres pases:** `pause` no es aprobación. La persona responsable revisa el "

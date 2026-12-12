@@ -464,13 +464,24 @@ def _validar_receta_delivery(por_id: dict[str, _Nodo], r: Resultado) -> None:
             ruta = (revisor.datos.get("artifacts") or {}).get(nombre) if revisor else None
             if ruta != f"{{{{worktree_path}}}}/.kiro/workflow-runs/{{{{feature_id}}}}-review-{'a' if nombre == 'review_a' else 'b'}.md":
                 r.errores.append(f"{ident}: debe escribir su informe en la ruta canónica actual")
-            if revisor is not None and "volvé a leer" not in str(revisor.datos.get("prompt", "")):
-                r.errores.append(f"{ident}: debe releer su informe antes de informar éxito")
+            if revisor is not None:
+                prompt = str(revisor.datos.get("prompt", ""))
+                if "volvé a leer" not in prompt:
+                    r.errores.append(f"{ident}: debe releer su informe antes de informar éxito")
+                if "validar_informe_revision" not in prompt:
+                    r.errores.append(f"{ident}: debe validar su informe manual antes de informar éxito")
 
     if agregador is not None:
         prompt = str(agregador.datos.get("prompt", ""))
-        if "{{artifacts.review_a}}" not in prompt or "{{artifacts.review_b}}" not in prompt or "REVISE" not in prompt:
-            r.errores.append("aggregate-internal-reviews: debe agregar ambos informes y fallar REVISE si faltan")
+        if (
+            "{{artifacts.review_a}}" not in prompt
+            or "{{artifacts.review_b}}" not in prompt
+            or "REVISE" not in prompt
+            or "validar_informe_revision" not in prompt
+        ):
+            r.errores.append(
+                "aggregate-internal-reviews: debe validar ambos informes y fallar REVISE si faltan"
+            )
         ruta = (agregador.datos.get("artifacts") or {}).get("internal_review")
         if ruta != "{{worktree_path}}/{{spec_dir}}/internal-code-review.json":
             r.errores.append("aggregate-internal-reviews: debe escribir el informe interno canónico")

@@ -54,6 +54,7 @@ def test_generated_map_documents_the_complete_kiro_delivery_journey() -> None:
     for link in (
         "../workflows/sf-gf-feature-delivery.workflow.yaml",
         "../../scripts/sfgf/archive_workflow_artifacts.py",
+        "../../scripts/sfgf/validar_informe_revision.py",
         "../../scripts/sfgf/validar_handoff_gate2.py",
         "../prompts/remediar-gate2.md",
         "../../docs/sfgf-change-requests.md",
