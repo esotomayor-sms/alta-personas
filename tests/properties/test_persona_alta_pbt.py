@@ -7,7 +7,7 @@ import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -120,6 +120,22 @@ def _hoy() -> st.SearchStrategy[date]:
 
 def _marcador() -> st.SearchStrategy[str]:
     return st.uuids().map(lambda valor: f"MRK{valor.hex}")
+
+
+@st.composite
+def _caso_frontera_mayoria(st_draw: st.DrawFn) -> tuple[date, date]:
+    """Fecha uniforme cerca del umbral independiente de mayoría de edad."""
+    nacimiento = st_draw(st.dates(min_value=date(1933, 1, 1), max_value=date(2081, 12, 31)))
+    umbral = _umbral_mayoria(nacimiento)
+    assert umbral is not None
+    hoy = umbral + timedelta(days=st_draw(st.integers(min_value=-3, max_value=3)))
+    return hoy, nacimiento
+
+
+def _caso_prop03() -> st.SearchStrategy[tuple[date, date]]:
+    """Mezcla fechas uniformes con la frontera de mayoría de edad a ±3 días."""
+    uniforme = st.tuples(_hoy(), st.dates(min_value=date(1900, 1, 1), max_value=date(9999, 12, 31)))
+    return st.one_of(uniforme, _caso_frontera_mayoria())
 
 
 def _payload_valido(
@@ -294,20 +310,17 @@ class TestProp03MayoriaEdad:
     @pytest.mark.prop("FEAT-000:PROP-03")
     @pytest.mark.req("FEAT-000:REQ-01.5")
     @pytest.mark.req("FEAT-000:REQ-01.6")
-    @given(
-        hoy=_hoy(),
-        nacimiento=st.dates(min_value=date(1900, 1, 1), max_value=date(9999, 12, 31)),
-        documento=_documento(),
-    )
-    @example(hoy=date(2023, 2, 28), nacimiento=date(2004, 2, 29), documento=("DNI", "12345678"))
-    @example(hoy=date(2023, 3, 1), nacimiento=date(2004, 2, 29), documento=("DNI", "12345678"))
-    @example(hoy=date(2024, 1, 15), nacimiento=date(2006, 1, 15), documento=("DNI", "12345678"))
-    @example(hoy=date(2024, 1, 15), nacimiento=date(2006, 1, 16), documento=("DNI", "12345678"))
-    @example(hoy=date(2100, 12, 31), nacimiento=date(9999, 12, 31), documento=("DNI", "12345678"))
+    @given(caso=_caso_prop03(), documento=_documento())
+    @example(caso=(date(2023, 2, 28), date(2004, 2, 29)), documento=("DNI", "12345678"))
+    @example(caso=(date(2023, 3, 1), date(2004, 2, 29)), documento=("DNI", "12345678"))
+    @example(caso=(date(2024, 1, 15), date(2006, 1, 15)), documento=("DNI", "12345678"))
+    @example(caso=(date(2024, 1, 15), date(2006, 1, 16)), documento=("DNI", "12345678"))
+    @example(caso=(date(2100, 12, 31), date(9999, 12, 31)), documento=("DNI", "12345678"))
     @pytest.mark.asyncio
     async def test_umbral_de_mayoria_de_edad(
-        self, hoy: date, nacimiento: date, documento: tuple[str, str]
+        self, caso: tuple[date, date], documento: tuple[str, str]
     ) -> None:
+        hoy, nacimiento = caso
         payload = _payload_valido("Nombre", "Apellido", documento, nacimiento, None)
         umbral = _umbral_mayoria(nacimiento)
         async with _cliente(hoy) as (client, app):
@@ -323,7 +336,7 @@ class TestProp03MayoriaEdad:
 def _mutaciones_invalidas() -> st.SearchStrategy[tuple[str, Any]]:
     """Genera cada familia inválida de PROP-04 sin descartar ejemplos."""
     tipo_equivocado = st.one_of(
-        st.integers(),
+        st.integers(min_value=-99_999, max_value=99_999).filter(lambda valor: valor != 422),
         st.floats(allow_nan=False, allow_infinity=False),
         st.booleans(),
         st.lists(st.integers(), max_size=3),
@@ -433,6 +446,20 @@ def _mutaciones_invalidas() -> st.SearchStrategy[tuple[str, Any]]:
     )
 
 
+def _valores_invalidos(mutacion: tuple[str, Any]) -> tuple[Any, ...]:
+    """Valores inválidos que deben permanecer fuera de cuerpo y encabezados."""
+    familia, valor = mutacion
+    if familia == "tipo_equivocado":
+        return (valor[1],)
+    if familia == "texto":
+        return (valor[1],)
+    if familia in {"tipo_documento", "fecha", "email", "content_type"}:
+        return (valor,)
+    if familia == "numero_documento":
+        return (valor[1],)
+    return ()
+
+
 def _solicitud_invalida(
     marcador: str, mutacion: tuple[str, Any], marcador_query: str | None = None
 ) -> tuple[str, bytes, dict[str, str], bool]:
@@ -455,6 +482,10 @@ def _solicitud_invalida(
         del payload[valor]
     elif familia == "tipo_equivocado":
         campo, tipo = valor
+        if isinstance(tipo, list):
+            tipo = [*tipo, marcador]
+        elif isinstance(tipo, dict):
+            tipo = {**tipo, marcador: marcador}
         payload[campo] = tipo
     elif familia == "texto":
         campo, texto = valor
@@ -557,6 +588,10 @@ class TestProp04RechazoSinMutacion:
             await self._sembrar(client, marcador)
             response = await _enviar_solicitud(client, solicitud)
             _assert_problem(response, estado, codigo, marcador)
+            respuesta = response.json()
+            for valor_invalido in _valores_invalidos(mutacion):
+                assert valor_invalido not in respuesta.values()
+                assert valor_invalido not in response.headers.values()
             assert _cantidad_personas(app) == 1
 
 
