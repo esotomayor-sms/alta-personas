@@ -71,11 +71,12 @@ def _umbral_mayoria(nacimiento: date) -> date | None:
 
 
 def _maximo_nacimiento_adulto(hoy: date) -> date:
+    """Devuelve el último nacimiento cuyo umbral independiente ya venció."""
     year = hoy.year - 18
     try:
         return date(year, hoy.month, hoy.day)
     except ValueError:
-        return date(year, 3, 1)
+        return date(year, 2, 28)
 
 
 def _texto_persona() -> st.SearchStrategy[str]:
@@ -210,6 +211,20 @@ class TestProp01IdaVuelta:
                 "email": email,
             }
 
+    @pytest.mark.prop("FEAT-000:PROP-01")
+    @pytest.mark.req("FEAT-000:REQ-01.1")
+    @pytest.mark.asyncio
+    async def test_limite_bisiesto_no_incluye_adulto_del_dia_siguiente(self) -> None:
+        hoy = date(2024, 2, 29)
+        nacimiento = _maximo_nacimiento_adulto(hoy)
+        assert nacimiento == date(2006, 2, 28)
+        async with _cliente(hoy) as (client, _app):
+            response = await client.post(
+                "/personas",
+                json=_payload_valido("Nombre", "Apellido", ("DNI", "12345678"), nacimiento, None),
+            )
+        assert response.status_code == 201
+
 
 class TestProp02UnicidadDocumento:
     """PROP-02: un modelo de primera escritura determina 201 o 409."""
@@ -305,6 +320,207 @@ class TestProp03MayoriaEdad:
                 assert _cantidad_personas(app) == 0
 
 
+def _mutaciones_invalidas() -> st.SearchStrategy[tuple[str, Any]]:
+    """Genera cada familia inválida de PROP-04 sin descartar ejemplos."""
+    tipo_equivocado = st.one_of(
+        st.integers(),
+        st.floats(allow_nan=False, allow_infinity=False),
+        st.booleans(),
+        st.lists(st.integers(), max_size=3),
+        st.dictionaries(st.text(min_size=1, max_size=5), st.integers(), max_size=3),
+        st.none(),
+    )
+    texto_blanco = st.text(alphabet=" \t\r\n", min_size=1, max_size=100)
+    texto_largo = st.text(alphabet="a", min_size=101, max_size=1000)
+    texto_control = st.builds(
+        lambda antes, despues: f"{antes}\x00{despues}",
+        st.text(alphabet="abc", max_size=50),
+        st.text(alphabet="abc", max_size=50),
+    )
+    tipo_documento_invalido = st.one_of(
+        st.just("dni"),
+        st.text(alphabet="abcdefghijklmnopqrstuvwxyz", min_size=1, max_size=1000),
+    )
+    numero_dni_invalido = st.one_of(
+        st.just("1234567\n"),
+        st.text(alphabet="x", min_size=0, max_size=1000),
+    )
+    numero_pasaporte_invalido = st.one_of(
+        st.just("ABC123\n"),
+        st.text(alphabet="-", min_size=0, max_size=1000),
+    )
+    fecha_invalida = st.one_of(
+        st.sampled_from(["1899-12-31", "1900-02-30", "no-es-fecha"]),
+        st.dates(min_value=date(1, 1, 1), max_value=date(1899, 12, 31)).map(date.isoformat),
+    )
+    email_invalido = st.one_of(
+        st.just("sin-arroba"),
+        st.text(alphabet="a", min_size=255, max_size=1000),
+    )
+    content_type_invalido = st.one_of(
+        st.sampled_from(
+            [
+                "text/plain",
+                "application/xml",
+                "application/x-www-form-urlencoded",
+                "multipart/form-data",
+                "application/json-patch+json",
+                "application/jsonx",
+                "application/",
+                ";charset=utf-8",
+                "",
+            ]
+        ),
+        st.text(alphabet="abcdefghijklmnopqrstuvwxyz", min_size=1, max_size=128).map(
+            lambda sufijo: f"text/{sufijo}"
+        ),
+    )
+    return st.one_of(
+        st.just(("extra", None)),
+        st.tuples(
+            st.just("missing"),
+            st.sampled_from(
+                ["nombre", "apellido", "tipo_documento", "numero_documento", "fecha_nacimiento"]
+            ),
+        ),
+        st.tuples(
+            st.just("tipo_equivocado"),
+            st.tuples(
+                st.sampled_from(
+                    [
+                        "nombre",
+                        "apellido",
+                        "tipo_documento",
+                        "numero_documento",
+                        "fecha_nacimiento",
+                        "email",
+                    ]
+                ),
+                tipo_equivocado,
+            ),
+        ),
+        st.tuples(
+            st.just("texto"),
+            st.tuples(
+                st.sampled_from(["nombre", "apellido"]),
+                st.one_of(st.just(""), texto_blanco, texto_largo, texto_control),
+            ),
+        ),
+        st.tuples(st.just("tipo_documento"), tipo_documento_invalido),
+        st.tuples(
+            st.just("numero_documento"),
+            st.tuples(
+                st.sampled_from(["DNI", "PASAPORTE"]),
+                st.one_of(numero_dni_invalido, numero_pasaporte_invalido),
+            ),
+        ),
+        st.tuples(st.just("fecha"), fecha_invalida),
+        st.tuples(st.just("email"), email_invalido),
+        st.just(("claves_duplicadas", None)),
+        st.tuples(
+            st.just("no_objeto"),
+            st.one_of(
+                st.lists(st.text(max_size=20), max_size=3), st.text(max_size=100), st.integers()
+            ),
+        ),
+        st.just(("no_json", None)),
+        st.just(("content_type_ausente", None)),
+        st.tuples(st.just("content_type"), content_type_invalido),
+        st.just(("query", None)),
+        st.just(("413_declarado", None)),
+        st.just(("413_falso", None)),
+        st.just(("413_sin_declarar", None)),
+    )
+
+
+def _solicitud_invalida(
+    marcador: str, mutacion: tuple[str, Any], marcador_query: str | None = None
+) -> tuple[str, bytes, dict[str, str], bool]:
+    """Construye una solicitud de PROP-04 y conserva el marcador en ella."""
+    familia, valor = mutacion
+    payload = _payload_valido(
+        f"Nombre{marcador}",
+        f"Apellido{marcador}",
+        ("DNI", "34567890"),
+        date(1990, 1, 1),
+        f"{marcador}@example.test",
+    )
+    url = "/personas"
+    headers = {"Content-Type": "application/json", "X-Marcador": marcador}
+    transmitir_sin_longitud = False
+
+    if familia == "extra":
+        payload[f"extra{marcador}"] = marcador
+    elif familia == "missing":
+        del payload[valor]
+    elif familia == "tipo_equivocado":
+        campo, tipo = valor
+        payload[campo] = tipo
+    elif familia == "texto":
+        campo, texto = valor
+        payload[campo] = texto
+    elif familia == "tipo_documento":
+        payload["tipo_documento"] = valor
+    elif familia == "numero_documento":
+        tipo, numero = valor
+        payload["tipo_documento"] = tipo
+        payload["numero_documento"] = numero
+    elif familia == "fecha":
+        payload["fecha_nacimiento"] = valor
+    elif familia == "email":
+        payload["email"] = valor
+    elif familia == "claves_duplicadas":
+        return (
+            url,
+            (
+                f'{{"nombre":"Nombre{marcador}","nombre":"Otro{marcador}",'
+                f'"apellido":"Apellido{marcador}","tipo_documento":"DNI",'
+                '"numero_documento":"34567890","fecha_nacimiento":"1990-01-01"}'
+            ).encode(),
+            headers,
+            transmitir_sin_longitud,
+        )
+    elif familia == "no_objeto":
+        return url, json.dumps(valor).encode(), headers, transmitir_sin_longitud
+    elif familia == "no_json":
+        return url, f"no-json-{marcador}".encode(), headers, transmitir_sin_longitud
+    elif familia == "content_type_ausente":
+        return (
+            url,
+            json.dumps(payload, ensure_ascii=False).encode(),
+            {"X-Marcador": marcador},
+            False,
+        )
+    elif familia == "content_type":
+        headers["Content-Type"] = valor
+    elif familia == "query":
+        url = f"/personas?marcador={marcador_query or marcador}"
+    elif familia.startswith("413_"):
+        cuerpo = (f"{marcador}:" + "x" * 8193).encode()
+        if familia == "413_declarado":
+            headers["Content-Length"] = str(len(cuerpo))
+        elif familia == "413_falso":
+            headers["Content-Length"] = "0"
+        else:
+            transmitir_sin_longitud = True
+        return url, cuerpo, headers, transmitir_sin_longitud
+
+    return url, json.dumps(payload, ensure_ascii=False).encode(), headers, transmitir_sin_longitud
+
+
+async def _enviar_solicitud(
+    client: AsyncClient, solicitud: tuple[str, bytes, dict[str, str], bool]
+) -> Any:
+    url, cuerpo, headers, transmitir_sin_longitud = solicitud
+    if not transmitir_sin_longitud:
+        return await client.post(url, content=cuerpo, headers=headers)
+
+    async def cuerpo_en_stream() -> AsyncIterator[bytes]:
+        yield cuerpo
+
+    return await client.post(url, content=cuerpo_en_stream(), headers=headers)
+
+
 class TestProp04RechazoSinMutacion:
     """PROP-04: toda familia inválida no cambia la fila sembrada ni refleja marcadores."""
 
@@ -322,113 +538,25 @@ class TestProp04RechazoSinMutacion:
     @pytest.mark.req("FEAT-000:REQ-01.5")
     @pytest.mark.req("FEAT-000:REQ-01.6")
     @pytest.mark.req("FEAT-000:REQ-01.7")
-    @given(
-        marcador=_marcador(),
-        familia=st.sampled_from(
-            ["extra", "missing", "tipo", "texto", "documento", "fecha", "email"]
-        ),
-    )
-    @example(marcador="MRKexample", familia="tipo")
+    @given(marcador=_marcador(), mutacion=_mutaciones_invalidas())
     @pytest.mark.asyncio
-    async def test_familias_de_campos_invalidos(self, marcador: str, familia: str) -> None:
-        payload = _payload_valido(
-            f"Nombre{marcador}",
-            f"Apellido{marcador}",
-            ("DNI", "34567890"),
-            date(1990, 1, 1),
-            f"{marcador}@example.test",
+    async def test_familias_invalidas_no_mutan_ni_reflejan(
+        self, marcador: str, mutacion: tuple[str, Any]
+    ) -> None:
+        solicitud = _solicitud_invalida(marcador, mutacion)
+        _, cuerpo, _, _ = solicitud
+        familia, _ = mutacion
+        if not familia.startswith("413_"):
+            assert len(cuerpo) <= 8192
+        estado, codigo = (
+            (413, "CUERPO_DEMASIADO_GRANDE")
+            if familia.startswith("413_")
+            else (422, "ENTRADA_INVALIDA")
         )
-        if familia == "extra":
-            payload[f"extra{marcador}"] = marcador
-        elif familia == "missing":
-            del payload["nombre"]
-        elif familia == "tipo":
-            payload["nombre"] = [marcador]
-        elif familia == "texto":
-            payload["apellido"] = f"\x00{marcador}"
-        elif familia == "documento":
-            payload["tipo_documento"] = "dni"
-            payload["numero_documento"] = f"{marcador}\n"
-        elif familia == "fecha":
-            payload["fecha_nacimiento"] = "1899-02-30"
-        else:
-            payload["email"] = f"{marcador} sin-arroba"
-        raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        assert len(raw) <= 8192
         async with _cliente(date(2024, 1, 1)) as (client, app):
             await self._sembrar(client, marcador)
-            response = await client.post(
-                "/personas", content=raw, headers={"Content-Type": "application/json"}
-            )
-            _assert_problem(response, 422, "ENTRADA_INVALIDA", marcador)
-            assert _cantidad_personas(app) == 1
-
-    @pytest.mark.prop("FEAT-000:PROP-04")
-    @pytest.mark.req("FEAT-000:REQ-01.5")
-    @pytest.mark.req("FEAT-000:REQ-01.6")
-    @pytest.mark.req("FEAT-000:REQ-01.7")
-    @given(
-        marcador=_marcador(),
-        familia=st.sampled_from(["duplicada", "no_objeto", "no_json", "content_type", "query"]),
-    )
-    @pytest.mark.asyncio
-    async def test_json_y_protocolo_invalidos(self, marcador: str, familia: str) -> None:
-        async with _cliente(date(2024, 1, 1)) as (client, app):
-            await self._sembrar(client, marcador)
-            if familia == "duplicada":
-                contenido = (
-                    f'{{"nombre":"Nombre{marcador}","nombre":"Otro{marcador}",'
-                    '"apellido":"Apellido","tipo_documento":"DNI",'
-                    '"numero_documento":"34567890","fecha_nacimiento":"1990-01-01"}'
-                ).encode()
-                response = await client.post(
-                    "/personas", content=contenido, headers={"Content-Type": "application/json"}
-                )
-            elif familia == "no_objeto":
-                response = await client.post(
-                    "/personas",
-                    content=json.dumps([marcador]).encode(),
-                    headers={"Content-Type": "application/json"},
-                )
-            elif familia == "no_json":
-                response = await client.post(
-                    "/personas",
-                    content=f"not-json-{marcador}".encode(),
-                    headers={"Content-Type": "application/json"},
-                )
-            elif familia == "content_type":
-                response = await client.post(
-                    "/personas",
-                    content=f"{marcador}".encode(),
-                    headers={"Content-Type": "text/plain"},
-                )
-            else:
-                response = await client.post(
-                    f"/personas?marcador={marcador}",
-                    json=_payload_valido(
-                        "Nombre", "Apellido", ("DNI", "34567890"), date(1990, 1, 1), None
-                    ),
-                )
-            _assert_problem(response, 422, "ENTRADA_INVALIDA", marcador)
-            assert _cantidad_personas(app) == 1
-
-    @pytest.mark.prop("FEAT-000:PROP-04")
-    @pytest.mark.req("FEAT-000:REQ-01.5")
-    @pytest.mark.req("FEAT-000:REQ-01.6")
-    @pytest.mark.req("FEAT-000:REQ-01.7")
-    @given(marcador=_marcador(), declarada=st.booleans())
-    @pytest.mark.asyncio
-    async def test_cuerpo_413_no_refleja_ni_persiste(self, marcador: str, declarada: bool) -> None:
-        cuerpo = (f"{marcador}:" + "x" * 8193).encode()
-        async with _cliente(date(2024, 1, 1)) as (client, app):
-            await self._sembrar(client, marcador)
-            headers = {"Content-Type": "application/json"}
-            if declarada:
-                headers["Content-Length"] = str(len(cuerpo))
-            else:
-                headers["Content-Length"] = "0"
-            response = await client.post("/personas", content=cuerpo, headers=headers)
-            _assert_problem(response, 413, "CUERPO_DEMASIADO_GRANDE", marcador)
+            response = await _enviar_solicitud(client, solicitud)
+            _assert_problem(response, estado, codigo, marcador)
             assert _cantidad_personas(app) == 1
 
 
@@ -451,6 +579,15 @@ def _texto_registro(record: logging.LogRecord) -> str:
     return " ".join((formatter.format(record), repr(record.args), repr(extras)))
 
 
+@st.composite
+def _caso_menor(st_draw: st.DrawFn) -> tuple[date, date]:
+    hoy = st_draw(_hoy())
+    nacimiento = st_draw(
+        st.dates(min_value=date(hoy.year - 17, 1, 1), max_value=date(9999, 12, 31))
+    )
+    return hoy, nacimiento
+
+
 class TestProp05DatosPersonalesFueraLogs:
     """PROP-05: ningún log ni respuesta de error revela Datos de la Persona."""
 
@@ -458,47 +595,71 @@ class TestProp05DatosPersonalesFueraLogs:
     @pytest.mark.req("FEAT-000:REQ-01.8")
     @pytest.mark.req("FEAT-000:REQ-01.9")
     @pytest.mark.req("FEAT-000:REQ-01.10")
-    @given(marcador=_marcador(), documento=_documento())
+    @given(
+        marcador=_marcador(),
+        marcador_query=_marcador(),
+        documento=_documento(),
+        caso_menor=_caso_menor(),
+        mutacion=_mutaciones_invalidas(),
+    )
     @pytest.mark.asyncio
     async def test_datos_personales_fuera_de_logs_y_errores(
-        self, marcador: str, documento: tuple[str, str]
+        self,
+        marcador: str,
+        marcador_query: str,
+        documento: tuple[str, str],
+        caso_menor: tuple[date, date],
+        mutacion: tuple[str, Any],
     ) -> None:
+        hoy, nacimiento_menor = caso_menor
         nombre = f"Nombre{marcador}"
         apellido = f"Apellido{marcador}"
         email = f"{marcador}@example.test"
-        nacimiento = date(1990, 1, 1)
+        nacimiento = date(1900, 1, 1)
         payload = _payload_valido(nombre, apellido, documento, nacimiento, email)
-        datos_persona = (nombre, apellido, documento[1], nacimiento.isoformat(), email, marcador)
+        documento_menor = ("PASAPORTE", "ABC123") if documento[0] == "DNI" else ("DNI", "34567890")
+        datos_persona = (
+            nombre,
+            apellido,
+            documento[1],
+            nacimiento.isoformat(),
+            email,
+            documento_menor[1],
+            nacimiento_menor.isoformat(),
+            marcador,
+        )
         raiz = logging.getLogger()
         nivel_anterior = raiz.level
         captura = _CapturaRaiz()
         raiz.setLevel(logging.DEBUG)
         raiz.addHandler(captura)
         try:
-            async with _cliente(date(2024, 1, 1)) as (client, _app):
+            async with _cliente(hoy) as (client, _app):
                 valido = await client.post("/personas", json=payload)
                 assert valido.status_code == 201
                 duplicado = await client.post("/personas", json=payload)
                 menor = await client.post(
                     "/personas",
                     json=_payload_valido(
-                        nombre, apellido, ("DNI", "34567890"), date(2010, 1, 1), email
+                        nombre, apellido, documento_menor, nacimiento_menor, email
                     ),
                 )
-                invalido = await client.post(
-                    "/personas",
-                    content=json.dumps({**payload, f"extra{marcador}": marcador}).encode(),
-                    headers={"Content-Type": "application/json"},
+                invalido = await _enviar_solicitud(
+                    client, _solicitud_invalida(marcador, mutacion, marcador_query)
                 )
-                sobredimensionado = await client.post(
-                    "/personas",
-                    content=(f"{marcador}:" + "x" * 8193).encode(),
-                    headers={"Content-Type": "application/json", "Content-Length": "0"},
+                sobredimensionado = await _enviar_solicitud(
+                    client, _solicitud_invalida(marcador, ("413_falso", None))
                 )
+            familia, _ = mutacion
+            estado_invalido, codigo_invalido = (
+                (413, "CUERPO_DEMASIADO_GRANDE")
+                if familia.startswith("413_")
+                else (422, "ENTRADA_INVALIDA")
+            )
             for response, status, code in (
                 (duplicado, 409, "DOCUMENTO_DUPLICADO"),
                 (menor, 422, "ENTRADA_INVALIDA"),
-                (invalido, 422, "ENTRADA_INVALIDA"),
+                (invalido, estado_invalido, codigo_invalido),
                 (sobredimensionado, 413, "CUERPO_DEMASIADO_GRANDE"),
             ):
                 assert response.status_code == status
