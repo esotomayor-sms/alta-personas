@@ -1,10 +1,11 @@
 # Gate 3: showcase y UAT
 
-Gate 3 sólo comienza con `FEAT-000` en `CLIENT_SHOWCASE` después de un Gate 2 real `APPROVED`.
+Gate 3 sólo comienza con una Feature en `CLIENT_SHOWCASE` después de un Gate 2 real `APPROVED`.
 Cada entrada Gate 3 vuelve a comprobar que `feature-meta.yaml` referencia el
-`validation-report.json` regular del intento aprobado en `gate2-history/`; una etiqueta de estado
-por sí sola no habilita el showcase. La comprobación local no reemplaza la verificación de CI
-contra el artefacto de GitHub (`verificar_gate2`).
+`validation-report.json` regular del intento aprobado en `gate2-history/`, que el SHA evaluado
+sigue cubriendo el código actual y que una corrida CI exitosa ejecutó `verificar_gate2` sobre ese
+reporte. La atestación es la corrida de GitHub Actions, no un campo editable del repositorio; una
+etiqueta de estado por sí sola no habilita el showcase.
 
 Se ejecuta el guion ficticio con `uv run python -m scripts.showcase.guion` y se genera la planilla
 únicamente desde esa evidencia Gate 2 registrada. Si la evidencia no existe, es irregular o no
@@ -25,4 +26,7 @@ invocación se rechaza y no sobrescribe el recibo. La salida del comando identif
 y el resultado, sin identidades de aprobadores.
 
 Un resultado UAT rechazado entra a triage: bugfix si el contrato ya lo exige, Change Request si
-cambia el contrato. No se ejecuta Gate 3 ni se crea aceptación durante preparación.
+cambia el contrato. Para el bugfix, `set_status --to AGENT_BUILDING` conserva el recibo rechazado
+en `gate_3_client_uat_history`, invalida el Gate 2 anterior y exige volver por
+`INDEPENDENT_VALIDATION` y una nueva evaluación CI. Un Change Request no usa esa transición. No se
+ejecuta Gate 3 ni se crea aceptación durante preparación.

@@ -97,8 +97,11 @@ Gate 2 es externo a `sf-gf-feature-delivery`: CI evalúa una copia limpia de la 
 un resultado, su registro conserva informe y adjuntos inmutables por intento en
 `gate2-history/attempt-NNN-<sha>/`. La remediación empieza desde ese informe, se limita a sus
 hallazgos y vuelve a validar el freeze. Un rechazo en intentos uno o dos retorna a `AGENT_BUILDING`;
-el tercero pasa a `BLOCKED` para decisión humana. Una aprobación pasa a `CLIENT_SHOWCASE` y no cierra
-por sí sola hallazgos diferidos con dueño y destino.
+el tercero pasa a `BLOCKED` para decisión humana. Una aprobación queda en
+`INDEPENDENT_VALIDATION` hasta que CI autentica el registro contra su artefacto y confirma que el
+código sigue vigente; solo entonces puede pasar a `CLIENT_SHOWCASE`. Un UAT rechazado conserva su
+recibo, invalida ese resultado y vuelve a `AGENT_BUILDING` para una nueva evaluación. Ninguno de
+estos casos cierra por sí solo hallazgos diferidos con dueño y destino.
 
 Esta separación impide que el constructor se apruebe a sí mismo. También impide usar esta
 consolidación, una receta local o un informe interno como sustituto de un resultado independiente.

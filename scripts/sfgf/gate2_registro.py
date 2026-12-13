@@ -84,7 +84,11 @@ def cambios_fuera_del_resultado(evaluado: str, spec: Path, permitidos: set[str])
     tocados = _rutas(diff.stdout) | _rutas(arbol.stdout)
     historial = f"{spec.relative_to(repo_root()).as_posix()}/gate2-history/"
     return sorted(
-        ruta for ruta in tocados if ruta not in permitidos and not ruta.startswith(historial)
+        ruta
+        for ruta in tocados
+        if ruta not in permitidos
+        and not ruta.startswith(historial)
+        and not ruta.startswith("docs/showcase/")
     )
 
 
@@ -144,9 +148,7 @@ def leer_reporte(contenido: bytes, feature_id: str) -> dict[str, Any]:
     return datos
 
 
-def validar_reporte_gate2_aprobado(
-    spec: Path, lifecycle: dict[str, Any], feature_id: str
-) -> Path:
+def validar_reporte_gate2_aprobado(spec: Path, lifecycle: dict[str, Any], feature_id: str) -> Path:
     """Devuelve el reporte Gate 2 aprobado, regular y archivado para una Feature.
 
     Esta comprobación local no sustituye `verificar_gate2`, que coteja el archivo con el artefacto
@@ -161,7 +163,9 @@ def validar_reporte_gate2_aprobado(
     if intentos < 1 or not ruta_guardada:
         raise RegistroError("faltan el intento o la ruta del reporte Gate 2")
     raiz = repo_root()
-    esperado = spec / "gate2-history" / f"attempt-{intentos:03d}-{evaluado}" / "validation-report.json"
+    esperado = (
+        spec / "gate2-history" / f"attempt-{intentos:03d}-{evaluado}" / "validation-report.json"
+    )
     try:
         relativa_esperada = esperado.relative_to(raiz).as_posix()
     except ValueError as exc:
@@ -174,7 +178,76 @@ def validar_reporte_gate2_aprobado(
     datos = leer_reporte(reporte.read_bytes(), feature_id)
     if datos["evaluated_commit"] != evaluado or datos["verdict"] != "APPROVED":
         raise RegistroError("el reporte Gate 2 no coincide con el registro APPROVED")
+    exigir_codigo_evaluado(evaluado, spec, feature_id)
+    verificacion_ci_gate2_exitosa(reporte)
     return reporte
+
+
+def verificacion_ci_gate2_exitosa(reporte: Path) -> None:
+    """Exige una corrida CI exitosa que haya ejecutado la verificación del registro.
+
+    La atestación vive en GitHub Actions, no en metadatos editables del repositorio. El reporte
+    debe ser idéntico al que el paso de CI verificó, y la corrida debe seguir siendo ancestro de
+    HEAD; `exigir_codigo_evaluado` ya limita los cambios posteriores a evidencia de resultados.
+    """
+    try:
+        relativa = reporte.relative_to(repo_root()).as_posix()
+    except ValueError as exc:
+        raise RegistroError("el reporte Gate 2 no está dentro del repositorio") from exc
+    try:
+        corridas = json.loads(
+            _gh(
+                "run",
+                "list",
+                "--workflow",
+                WORKFLOW,
+                "--json",
+                "databaseId,headSha,status,conclusion",
+                "--limit",
+                _MAX_CORRIDAS,
+            )
+        )
+    except ValueError as exc:
+        raise RegistroError("`gh run list` devolvió algo que no se entiende") from exc
+    if not isinstance(corridas, list):
+        raise RegistroError("`gh run list` devolvió algo que no se entiende")
+    for corrida in corridas:
+        if not isinstance(corrida, dict):
+            continue
+        run_id, head = corrida.get("databaseId"), str(corrida.get("headSha") or "")
+        if (
+            not isinstance(run_id, int)
+            or corrida.get("status") != "completed"
+            or corrida.get("conclusion") != "success"
+            or not existe_commit(head)
+            or not es_ancestro(head)
+        ):
+            continue
+        if _git("diff", "--quiet", head, "HEAD", "--", relativa).returncode != 0:
+            continue
+        try:
+            detalle = json.loads(_gh("run", "view", str(run_id), "--json", "jobs"))
+        except ValueError:
+            continue
+        trabajos = detalle.get("jobs") if isinstance(detalle, dict) else None
+        if not isinstance(trabajos, list):
+            continue
+        for trabajo in trabajos:
+            if not isinstance(trabajo, dict):
+                continue
+            pasos = trabajo.get("steps")
+            if not isinstance(pasos, list):
+                continue
+            if any(
+                isinstance(paso, dict)
+                and paso.get("name") == "Verificar el resultado registrado"
+                and paso.get("conclusion") == "success"
+                for paso in pasos
+            ):
+                return
+    raise RegistroError(
+        "no hay una verificación CI exitosa del registro Gate 2 para el reporte actual"
+    )
 
 
 def bloque_del_gate_2(feature_id: str) -> tuple[Path, dict[str, Any], dict[str, Any]]:

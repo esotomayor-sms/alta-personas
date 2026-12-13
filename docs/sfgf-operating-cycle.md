@@ -64,7 +64,10 @@ pausa del workflow.
 Gate 2 es una operación de CI sobre una rama limpia. Su workflow no lo ejecuta, simula ni firma.
 CI registra el reporte descargado mediante `registrar_gate2` y conserva un historial inmutable.
 Un rechazo en los intentos uno y dos devuelve la Feature a `AGENT_BUILDING`; el tercero la deja en
-`BLOCKED` para decisión humana. Una aprobación lleva a `CLIENT_SHOWCASE`.
+`BLOCKED` para decisión humana. Una aprobación queda en `INDEPENDENT_VALIDATION` hasta que la
+siguiente corrida CI autentica el registro; solo entonces puede pasar a `CLIENT_SHOWCASE`. Un UAT
+rechazado conserva su recibo, invalida ese resultado y vuelve a `AGENT_BUILDING` para una nueva
+evaluación independiente.
 
 La remediación empieza desde el reporte archivado, reproduce cada hallazgo en un test y aplica el
 arreglo mínimo. Si exige cambiar el contrato, sigue el proceso de

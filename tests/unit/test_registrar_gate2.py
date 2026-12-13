@@ -234,7 +234,7 @@ def test_registrar_rejects_symlinks_in_attachments(
     assert not (spec / "gate2-history" / f"attempt-001-{commit}").exists()
 
 
-def test_registrar_approved_result_moves_to_client_showcase(
+def test_registrar_approved_result_waits_for_ci_verification(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     spec, meta_path = _prepare(tmp_path, monkeypatch)
@@ -243,4 +243,4 @@ def test_registrar_approved_result_moves_to_client_showcase(
         _args(_report(tmp_path / "approved", "e" * 40, verdict="APPROVED")), spec
     )
 
-    assert registrar_gate2.load_yaml(meta_path)["lifecycle"]["status"] == "CLIENT_SHOWCASE"
+    assert registrar_gate2.load_yaml(meta_path)["lifecycle"]["status"] == "INDEPENDENT_VALIDATION"

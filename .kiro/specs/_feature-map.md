@@ -37,7 +37,7 @@ flowchart TD
     HANDOFF -. "CI independiente" .-> GATE2["Gate 2"]
     GATE2 -->|REJECTED| REMEDY["Remediación desde historial"]
     REMEDY -. "nueva evaluación CI" .-> GATE2
-    GATE2 -->|APPROVED| SHOWCASE["CLIENT_SHOWCASE"]
+    GATE2 -->|APPROVED + verificación CI| SHOWCASE["CLIENT_SHOWCASE"]
     click PRE "../workflows/sf-gf-feature-delivery.workflow.yaml" "Abrir receta"
     click DESIGN "../../scripts/sfgf/validar_workflow.py" "Abrir validador de receta"
     click TDD "../../scripts/sfgf/archive_workflow_artifacts.py" "Abrir archivo de evidencia"
@@ -93,7 +93,7 @@ Los enlaces `click` se resuelven desde `.kiro/specs/_feature-map.md`. La interac
 
 ### 7. Relación separada con Gate 2, Change Request y auditoría XS
 
-- **Gate 2:** corre solamente como evaluación independiente de CI sobre una rama limpia, fuera de esta receta. Su informe e historial inmutable se archivan por intento; un `REJECTED` vuelve a remediación acotada desde el reporte archivado según [`remediar-gate2.md`](../prompts/remediar-gate2.md). Tras dos rechazos vuelve a `AGENT_BUILDING`; el tercero deja `BLOCKED` para decisión humana. `APPROVED` lleva a `CLIENT_SHOWCASE`. Esta tarea y este mapa no invocan ni cambian el Gate 2 de FEAT-000.
+- **Gate 2:** corre solamente como evaluación independiente de CI sobre una rama limpia, fuera de esta receta. Su informe e historial inmutable se archivan por intento; un `REJECTED` vuelve a remediación acotada desde el reporte archivado según [`remediar-gate2.md`](../prompts/remediar-gate2.md). Tras dos rechazos vuelve a `AGENT_BUILDING`; el tercero deja `BLOCKED` para decisión humana. Un `APPROVED` se archiva y CI autentica su registro antes de permitir `CLIENT_SHOWCASE`. Un UAT rechazado vuelve a `AGENT_BUILDING`, invalida esa aprobación y exige una nueva evaluación CI. Esta tarea y este mapa no invocan ni cambian el Gate 2 de FEAT-000.
 - **Change Request:** un hallazgo que cambia conducta o contrato pasa al Spec Architect. La nueva versión se abre antes de editar, archiva evidencia anterior y exige nueva auditoría y firmas; las firmas previas no viajan.
 - **Auditoría XS:** la [política XS](../../docs/sfgf-xs-audit-policy.md) y la skill local [`sfgf-auditar-spec`](../skills/sfgf-auditar-spec/SKILL.md) limitan la autoridad del auditor al contrato congelado. Recomendaciones y deuda de plataforma no amplían alcance ni se mezclan con findings de implementación o Gate 2.
 - **Límite de plataforma:** el repositorio no puede modificar la precedencia de la solicitud original, el estado de repetición ni las señales de finalización del runtime propietario de Kiro. Mitiga con artefactos fail-closed, validación estática y sesiones nuevas cuando el contexto efectivo es contradictorio.

@@ -8,8 +8,8 @@ Uso (desde la rama de la Feature, cuando terminó la corrida de `gate.yml` sobre
 Toma el artefacto `gate-report` (necesita `gh`) o un reporte ya descargado, comprueba que sea de
 esta Feature y de este código, y deja en el árbol, sin commitear:
 - `feature-meta.yaml`: veredicto, intentos, commit evaluado, ruta del reporte y versión del
-  Gatekeeper, más el estado: APPROVED pasa a `CLIENT_SHOWCASE`; REJECTED vuelve a `AGENT_BUILDING`
-  o, al llegar a `--max-attempts`, a `BLOCKED`;
+  Gatekeeper. APPROVED queda en `INDEPENDENT_VALIDATION` hasta que CI autentica el registro;
+  REJECTED vuelve a `AGENT_BUILDING` o, al llegar a `--max-attempts`, a `BLOCKED`;
 - una copia inmutable de `validation-report.json` (idéntica al artefacto) y de los anexos que
   vengan, bajo `gate2-history/attempt-NNN-<SHA>/` en la carpeta de la Feature;
 - el mapa de Features regenerado.
@@ -94,7 +94,7 @@ def _carpeta_del_reporte(args: argparse.Namespace, temporal: Path) -> Path:
 
 def _estado_nuevo(veredicto: str, intentos: int, maximo: int) -> str:
     if veredicto == "APPROVED":
-        return "CLIENT_SHOWCASE"
+        return "INDEPENDENT_VALIDATION"
     return "BLOCKED" if intentos >= maximo else "AGENT_BUILDING"
 
 

@@ -70,6 +70,7 @@ def main() -> int:
                 "receipt_sha256": "",
                 "merged_pr_url": "",
             },
+            "gate_3_client_uat_history": [],
         },
         "telemetry": {
             "worktree_branch": f"feat/{args.feature}-{args.slug}",

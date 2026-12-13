@@ -28,9 +28,35 @@ _TRANSICIONES = {
     "SPEC_APPROVED": {"AGENT_BUILDING"},
     "AGENT_BUILDING": {"INDEPENDENT_VALIDATION"},
     "INDEPENDENT_VALIDATION": {"AGENT_BUILDING", "CLIENT_SHOWCASE"},  # rechazo → remediación
-    "CLIENT_SHOWCASE": {"RELEASED", "SPECIFYING"},  # Change Request → nueva versión
+    "CLIENT_SHOWCASE": {"AGENT_BUILDING", "RELEASED", "SPECIFYING"},
     "RELEASED": {"SPECIFYING"},  # nueva versión de una Feature liberada
 }
+
+
+def _volver_a_build_por_uat_rechazada(lifecycle: dict[str, object]) -> str | None:
+    """Conserva el recibo UAT rechazado e invalida la aprobación Gate 2 anterior."""
+    uat = lifecycle.get("gate_3_client_uat")
+    if not isinstance(uat, dict) or uat.get("accepted") is not False:
+        return "AGENT_BUILDING desde CLIENT_SHOWCASE exige un recibo UAT rechazado"
+    requeridos = ("accepted_at", "receipt_ref", "receipt_sha256")
+    if not all(uat.get(campo) for campo in requeridos):
+        return "el recibo UAT rechazado está incompleto"
+    historial = lifecycle.setdefault("gate_3_client_uat_history", [])
+    if not isinstance(historial, list):
+        return "el historial de recibos UAT es inválido"
+    historial.append(dict(uat))
+    uat.clear()
+    uat.update(accepted=False, accepted_at=None, receipt_ref="", receipt_sha256="")
+    gate2 = lifecycle.get("gate_2_antigravity_validation")
+    if not isinstance(gate2, dict) or gate2.get("verdict") != "APPROVED":
+        return "el retorno por UAT rechazado exige un Gate 2 APPROVED previo"
+    gate2.update(
+        verdict="PENDING",
+        last_evaluated_commit="",
+        last_report_path="",
+        gatekeeper_version="",
+    )
+    return None
 
 
 def main() -> int:
@@ -56,6 +82,10 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
+    if actual == "CLIENT_SHOWCASE" and args.to == "AGENT_BUILDING":
+        if error := _volver_a_build_por_uat_rechazada(lifecycle):
+            print(f"error: {error}", file=sys.stderr)
+            return 1
     if actual == "AGENT_BUILDING" and args.to == "INDEPENDENT_VALIDATION":
         try:
             validar_handoff_gate2(args.feature)

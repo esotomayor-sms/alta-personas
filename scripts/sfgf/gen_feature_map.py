@@ -53,17 +53,17 @@ def _ejecucion_en_kiro() -> list[str]:
         '    TDD --> LOGIC["4a. Revisión lógica y TDD"]',
         '    TDD --> ARCH["4b. Revisión arquitectura y seguridad"]',
         '    LOGIC --> AGG["5. Agregación"]',
-        '    ARCH --> AGG',
+        "    ARCH --> AGG",
         '    AGG -->|APPROVED| HANDOFF["6. Commit y handoff"]',
-        '    AGG -->|REVISE, mientras queden pases| TDD',
+        "    AGG -->|REVISE, mientras queden pases| TDD",
         '    AGG -->|máximo agotado| PAUSE["Pausa y decisión humana"]',
-        '    PAUSE -->|extensión finita y útil| TDD',
+        "    PAUSE -->|extensión finita y útil| TDD",
         '    PAUSE -->|cierre con hallazgos| CLOSE["REVISE conservado"]',
         '    PAUSE -->|cambio de contrato| CR["Change Request"]',
         '    HANDOFF -. "CI independiente" .-> GATE2["Gate 2"]',
         '    GATE2 -->|REJECTED| REMEDY["Remediación desde historial"]',
         '    REMEDY -. "nueva evaluación CI" .-> GATE2',
-        '    GATE2 -->|APPROVED| SHOWCASE["CLIENT_SHOWCASE"]',
+        '    GATE2 -->|APPROVED + verificación CI| SHOWCASE["CLIENT_SHOWCASE"]',
         '    click PRE "../workflows/sf-gf-feature-delivery.workflow.yaml" "Abrir receta"',
         '    click DESIGN "../../scripts/sfgf/validar_workflow.py" "Abrir validador de receta"',
         '    click TDD "../../scripts/sfgf/archive_workflow_artifacts.py" "Abrir archivo de evidencia"',
@@ -171,8 +171,10 @@ def _ejecucion_en_kiro() -> list[str]:
         "fuera de esta receta. Su informe e historial inmutable se archivan por intento; un "
         "`REJECTED` vuelve a remediación acotada desde el reporte archivado según "
         "[`remediar-gate2.md`](../prompts/remediar-gate2.md). Tras dos rechazos vuelve a "
-        "`AGENT_BUILDING`; el tercero deja `BLOCKED` para decisión humana. `APPROVED` lleva a "
-        "`CLIENT_SHOWCASE`. Esta tarea y este mapa no invocan ni cambian el Gate 2 de FEAT-000.",
+        "`AGENT_BUILDING`; el tercero deja `BLOCKED` para decisión humana. Un `APPROVED` se "
+        "archiva y CI autentica su registro antes de permitir `CLIENT_SHOWCASE`. Un UAT rechazado "
+        "vuelve a `AGENT_BUILDING`, invalida esa aprobación y exige una nueva evaluación CI. Esta "
+        "tarea y este mapa no invocan ni cambian el Gate 2 de FEAT-000.",
         "- **Change Request:** un hallazgo que cambia conducta o contrato pasa al Spec Architect. "
         "La nueva versión se abre antes de editar, archiva evidencia anterior y exige nueva "
         "auditoría y firmas; las firmas previas no viajan.",

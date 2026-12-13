@@ -9,6 +9,7 @@ import pytest
 from ruamel.yaml import YAML
 
 from scripts.sfgf import gate2_registro, set_status
+from scripts.sfgf.gate2_registro import RegistroError
 from scripts.showcase import guion, planilla, registrar_aceptacion
 from scripts.showcase.guion import PASOS
 
@@ -177,6 +178,8 @@ def test_registrar_guarda_solo_recibo_inmutable_y_redacta_salida(
     spec, meta_path, _ = _prepare_spec(tmp_path, approved=True)
     monkeypatch.setattr(registrar_aceptacion, "find_spec", lambda _: spec)
     monkeypatch.setattr(gate2_registro, "repo_root", lambda: tmp_path)
+    monkeypatch.setattr(gate2_registro, "exigir_codigo_evaluado", lambda *_: None)
+    monkeypatch.setattr(gate2_registro, "verificacion_ci_gate2_exitosa", lambda *_: None)
     monkeypatch.setattr(sys, "argv", _registrar_args())
 
     assert registrar_aceptacion.main() == 0
@@ -200,6 +203,8 @@ def test_registrar_no_sobrescribe_recibo_ya_registrado(
     spec, meta_path, _ = _prepare_spec(tmp_path, approved=True)
     monkeypatch.setattr(registrar_aceptacion, "find_spec", lambda _: spec)
     monkeypatch.setattr(gate2_registro, "repo_root", lambda: tmp_path)
+    monkeypatch.setattr(gate2_registro, "exigir_codigo_evaluado", lambda *_: None)
+    monkeypatch.setattr(gate2_registro, "verificacion_ci_gate2_exitosa", lambda *_: None)
     monkeypatch.setattr(sys, "argv", _registrar_args())
     assert registrar_aceptacion.main() == 0
     before = meta_path.read_text(encoding="utf-8")
@@ -228,6 +233,106 @@ def test_set_status_rechaza_client_showcase_sin_reporte_gate2(
 
     assert "CLIENT_SHOWCASE requiere Gate 2 registrado y APPROVED" in capsys.readouterr().err
     assert meta_path.read_text(encoding="utf-8") == before
+
+
+def test_set_status_rechaza_reporte_fabricado_sin_atestacion_ci(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    spec, meta_path, gate2 = _prepare_spec(tmp_path, approved=True)
+    _write_yaml(meta_path, _meta("INDEPENDENT_VALIDATION", gate2))
+    before = meta_path.read_text(encoding="utf-8")
+    monkeypatch.setattr(set_status, "find_spec", lambda _: spec)
+    monkeypatch.setattr(gate2_registro, "repo_root", lambda: tmp_path)
+    monkeypatch.setattr(gate2_registro, "exigir_codigo_evaluado", lambda *_: None)
+    monkeypatch.setattr(
+        gate2_registro,
+        "verificacion_ci_gate2_exitosa",
+        lambda *_: (_ for _ in ()).throw(RegistroError("sin atestación CI")),
+    )
+    monkeypatch.setattr(
+        sys, "argv", ["set_status.py", "--feature", "FEAT-000", "--to", "CLIENT_SHOWCASE"]
+    )
+
+    assert set_status.main() == 1
+
+    assert "sin atestación CI" in capsys.readouterr().err
+    assert meta_path.read_text(encoding="utf-8") == before
+
+
+def test_planilla_rechaza_reporte_de_codigo_obsoleto(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    spec, _, _ = _prepare_spec(tmp_path, approved=True)
+    monkeypatch.setattr(planilla, "repo_root", lambda: tmp_path)
+    monkeypatch.setattr(planilla, "spec_dirs", lambda: [spec])
+    monkeypatch.setattr(gate2_registro, "repo_root", lambda: tmp_path)
+    monkeypatch.setattr(
+        gate2_registro,
+        "exigir_codigo_evaluado",
+        lambda *_: (_ for _ in ()).throw(RegistroError("el reporte es de otro código")),
+    )
+    monkeypatch.setattr(sys, "argv", ["planilla.py"])
+
+    assert planilla.main() == 1
+
+    assert "el reporte es de otro código" in capsys.readouterr().err
+
+
+def test_registrar_rechaza_verificacion_ci_fallida_sin_mutar(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    spec, meta_path, _ = _prepare_spec(tmp_path, approved=True)
+    before = meta_path.read_text(encoding="utf-8")
+    monkeypatch.setattr(registrar_aceptacion, "find_spec", lambda _: spec)
+    monkeypatch.setattr(gate2_registro, "repo_root", lambda: tmp_path)
+    monkeypatch.setattr(gate2_registro, "exigir_codigo_evaluado", lambda *_: None)
+    monkeypatch.setattr(
+        gate2_registro,
+        "verificacion_ci_gate2_exitosa",
+        lambda *_: (_ for _ in ()).throw(RegistroError("la verificación CI falló")),
+    )
+    monkeypatch.setattr(sys, "argv", _registrar_args())
+
+    assert registrar_aceptacion.main() == 1
+
+    assert "la verificación CI falló" in capsys.readouterr().err
+    assert meta_path.read_text(encoding="utf-8") == before
+
+
+def test_uat_rechazada_vuelve_a_build_e_invalida_gate2(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spec, meta_path, gate2 = _prepare_spec(tmp_path, approved=True)
+    meta = _meta("CLIENT_SHOWCASE", gate2)
+    uat = meta["lifecycle"]["gate_3_client_uat"]
+    assert isinstance(uat, dict)
+    uat.update(
+        accepted=False,
+        accepted_at="2026-12-12T01:00:00Z",
+        receipt_ref="UAT-0001",
+        receipt_sha256="b" * 64,
+    )
+    _write_yaml(meta_path, meta)
+    monkeypatch.setattr(set_status, "find_spec", lambda _: spec)
+    monkeypatch.setattr(
+        sys, "argv", ["set_status.py", "--feature", "FEAT-000", "--to", "AGENT_BUILDING"]
+    )
+
+    assert set_status.main() == 0
+
+    lifecycle = YAML(typ="safe").load(meta_path.read_text(encoding="utf-8"))["lifecycle"]
+    assert lifecycle["status"] == "AGENT_BUILDING"
+    assert lifecycle["gate_2_antigravity_validation"]["verdict"] == "PENDING"
+    assert lifecycle["gate_2_antigravity_validation"]["last_evaluated_commit"] == ""
+    assert lifecycle["gate_3_client_uat"]["receipt_ref"] == ""
+    assert lifecycle["gate_3_client_uat_history"] == [
+        {
+            "accepted": False,
+            "accepted_at": "2026-12-12T01:00:00Z",
+            "receipt_ref": "UAT-0001",
+            "receipt_sha256": "b" * 64,
+        }
+    ]
 
 
 def test_gate_workflow_is_ci_only() -> None:

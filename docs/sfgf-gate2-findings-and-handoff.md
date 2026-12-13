@@ -79,9 +79,24 @@ Gate 2 de `feature-meta.yaml`. La ruta se crea una sola vez y no se sobrescribe.
 archivado es el punto de partida obligatorio de la remediación.
 
 Tras `REJECTED`, los intentos 1 y 2 vuelven a `AGENT_BUILDING`. El tercer rechazo pasa a
-`BLOCKED` y requiere decisión humana. Tras `APPROVED`, la Feature pasa a `CLIENT_SHOWCASE`; los
-hallazgos `MEDIUM` y `LOW` abiertos conservan dueño y destino hasta el cierre. El siguiente intento
-se ejecuta solo después de la remediación y de una nueva validación independiente.
+`BLOCKED` y requiere decisión humana. Tras `APPROVED`, la Feature queda en
+`INDEPENDENT_VALIDATION`: se commitea y CI ejecuta `verificar_gate2`, que coteja el reporte
+archivado contra el artefacto de GitHub. Solo una corrida CI exitosa de ese paso, más la comprobación
+de que el código sigue siendo el evaluado, permite pasar a `CLIENT_SHOWCASE`. Los hallazgos `MEDIUM`
+y `LOW` abiertos conservan dueño y destino hasta el cierre. El siguiente intento se ejecuta solo
+después de la remediación y de una nueva validación independiente.
+
+Si UAT registra un recibo rechazado y el contrato sigue siendo correcto, se preserva el recibo en
+`gate_3_client_uat_history`, se invalida el resultado Gate 2 y se vuelve de forma controlada a
+`AGENT_BUILDING`:
+
+```bash
+uv run python -m scripts.sfgf.set_status --feature FEAT-XXX --to AGENT_BUILDING
+```
+
+La Feature corrige el bug y vuelve a `INDEPENDENT_VALIDATION`; una aprobación anterior no habilita
+el nuevo código y CI debe evaluarlo otra vez. Si UAT requiere otro comportamiento, se abre un Change
+Request en lugar de usar esta transición.
 
 ## Aprendizajes operativos del ciclo
 
@@ -95,4 +110,4 @@ se ejecuta solo después de la remediación y de una nueva validación independi
   queda en sus artefactos de auditoría, no en el resumen.
 
 ## Preparación CI y aislamiento
-Gate 2 se ejecuta exclusivamente en CI, sobre el SHA de cabeza del PR y checkout limpio. CI publica `gate-report`; `registrar_gate2` archiva un artefacto real y la siguiente CI ejecuta `verificar_gate2`. No hay ejecución local ni simulada. Tras `APPROVED`, la sesión UAT separada sigue [Gate 3](sfgf-gate3-showcase.md); `REJECTED` conserva el informe y vuelve a remediación o a Change Request.
+Gate 2 se ejecuta exclusivamente en CI, sobre el SHA de cabeza del PR y checkout limpio. CI publica `gate-report`; `registrar_gate2` archiva un artefacto real y la siguiente CI ejecuta `verificar_gate2`. La transición a Gate 3 consulta esa corrida exitosa y rechaza un reporte fabricado, una atestación fallida o código posterior al SHA evaluado. No hay ejecución local ni simulada. Solo después de esa verificación la sesión UAT separada sigue [Gate 3](sfgf-gate3-showcase.md); `REJECTED` conserva el informe y vuelve a remediación o a Change Request.
