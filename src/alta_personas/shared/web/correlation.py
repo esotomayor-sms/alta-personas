@@ -1,4 +1,4 @@
-"""Middleware de correlación y límite de cuerpo."""
+"""Middleware ASGI de correlación y límite de cuerpo."""
 
 from __future__ import annotations
 
@@ -7,108 +7,147 @@ import time
 import uuid
 from typing import Any
 
-from fastapi import Request, Response
-from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
-from starlette.types import ASGIApp
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from alta_personas.shared.web.problem import crear_respuesta_error
 
 logger = logging.getLogger("alta_personas")
 
 LIMITE_CUERPO = 8192  # 8 KB
 
 
-class MiddlewareCorrelacion(BaseHTTPMiddleware):
-    """Middleware que genera correlation_id, mide duración y limita el cuerpo."""
+class MiddlewareCorrelacion:
+    """Genera correlation_id, limita el cuerpo y registra cada petición HTTP."""
 
     def __init__(self, app: ASGIApp) -> None:
-        super().__init__(app)
+        self.app = app
 
-    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        # Generar correlation_id (UUID v4 canónico)
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Procesa una petición HTTP con un cuerpo acotado y reproducible."""
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
         correlation_id = str(uuid.uuid4())
-
-        # Guardar en el estado de la request
-        request.state.correlation_id = correlation_id
-
-        # CR-02: Verificar Content-Length si está presente (rechazo temprano)
-        content_length = request.headers.get("content-length")
-        if content_length:
-            try:
-                length = int(content_length)
-                if length > LIMITE_CUERPO:
-                    from alta_personas.shared.web.problem import crear_respuesta_error
-
-                    response: Response = crear_respuesta_error(
-                        status=413,
-                        code="CUERPO_DEMASIADO_GRANDE",
-                        title="Cuerpo demasiado grande.",
-                        detail="El cuerpo excede el tamaño permitido.",
-                        correlation_id=correlation_id,
-                    )
-                    # Log de la petición 413
-                    logger.info(
-                        "Petición procesada",
-                        extra={
-                            "method": request.method,
-                            "path_template": _obtener_path_template(request),
-                            "status": 413,
-                            "duration_ms": 0,
-                            "correlation_id": correlation_id,
-                        },
-                    )
-                    return response
-            except ValueError:
-                pass  # Content-Length inválido, se ignora y se cuenta el cuerpo real
-
+        scope.setdefault("state", {})["correlation_id"] = correlation_id
         inicio = time.perf_counter()
 
-        # CR-05: Emitir log para todos los caminos (incluyendo 500)
-        # Usar try/finally para garantizar el log incluso en errores
+        content_length = _content_length(scope)
+        if content_length is not None and content_length > LIMITE_CUERPO:
+            await self._responder_cuerpo_demasiado_grande(scope, receive, send, correlation_id)
+            self._registrar(scope, 413, inicio, correlation_id)
+            return
+
+        body = await _leer_cuerpo_acotado(receive)
+        if body is None:
+            await self._responder_cuerpo_demasiado_grande(scope, receive, send, correlation_id)
+            self._registrar(scope, 413, inicio, correlation_id)
+            return
+
+        response_status: int | None = None
+
+        async def send_con_correlacion(message: Message) -> None:
+            nonlocal response_status
+            if message["type"] == "http.response.start":
+                response_status = int(message["status"])
+                headers = list(message.get("headers", []))
+                if not any(key.lower() == b"x-correlation-id" for key, _ in headers):
+                    headers.append((b"x-correlation-id", correlation_id.encode("ascii")))
+                message["headers"] = headers
+            await send(message)
+
+        replayed = False
+
+        async def receive_replay() -> Message:
+            nonlocal replayed
+            if replayed:
+                return {"type": "http.request", "body": b"", "more_body": False}
+            replayed = True
+            return {"type": "http.request", "body": body, "more_body": False}
+
         try:
-            response = await call_next(request)
+            await self.app(scope, receive_replay, send_con_correlacion)
         except Exception:
-            # Log del error antes de propagar
-            duracion_ms = (time.perf_counter() - inicio) * 1000
-            logger.info(
-                "Petición procesada",
-                extra={
-                    "method": request.method,
-                    "path_template": _obtener_path_template(request),
-                    "status": 500,
-                    "duration_ms": round(duracion_ms, 2),
-                    "correlation_id": correlation_id,
-                },
-            )
+            self._registrar(scope, 500, inicio, correlation_id)
             raise
+        else:
+            self._registrar(scope, response_status or 500, inicio, correlation_id)
 
-        duracion_ms = (time.perf_counter() - inicio) * 1000
+    async def _responder_cuerpo_demasiado_grande(
+        self,
+        scope: Scope,
+        receive: Receive,
+        send: Send,
+        correlation_id: str,
+    ) -> None:
+        """Envía la respuesta segura para un cuerpo que supera el límite."""
+        response = crear_respuesta_error(
+            status=413,
+            code="CUERPO_DEMASIADO_GRANDE",
+            title="Cuerpo demasiado grande.",
+            detail="El cuerpo excede el tamaño permitido.",
+            correlation_id=correlation_id,
+        )
+        await response(scope, receive, send)
 
-        # Agregar header de correlación
-        response.headers["X-Correlation-ID"] = correlation_id
-
-        # Log de petición procesada
+    def _registrar(self, scope: Scope, status: int, inicio: float, correlation_id: str) -> None:
+        """Registra solamente los metadatos permitidos de la petición."""
+        duration_ms = (time.perf_counter() - inicio) * 1000
         logger.info(
             "Petición procesada",
             extra={
-                "method": request.method,
-                "path_template": _obtener_path_template(request),
-                "status": response.status_code,
-                "duration_ms": round(duracion_ms, 2),
+                "method": scope["method"],
+                "path_template": _obtener_path_template(scope),
+                "status": status,
+                "duration_ms": round(duration_ms, 2),
                 "correlation_id": correlation_id,
             },
         )
 
-        return response
+
+def _content_length(scope: Scope) -> int | None:
+    """Devuelve Content-Length si es un entero válido."""
+    for key, value in scope["headers"]:
+        if key.lower() != b"content-length":
+            continue
+        try:
+            length = int(value)
+        except ValueError:
+            return None
+        return length if length >= 0 else None
+    return None
 
 
-def _obtener_path_template(request: Request) -> str:
-    """Obtiene la plantilla de ruta en lugar del path crudo.
+async def _leer_cuerpo_acotado(receive: Receive) -> bytes | None:
+    """Lee y conserva a lo sumo los primeros 8193 bytes del cuerpo.
 
-    Para evitar filtrar datos sensibles en logs, usa la plantilla de ruta
-    (ej. '/personas') en lugar del path con parámetros.
+    ``None`` representa desborde. El middleware deja de solicitar eventos apenas
+    detecta el byte 8193 y nunca entrega un cuerpo incompleto al router.
     """
-    # FastAPI/Starlette guarda la ruta en request.scope['route'].path
-    route: Any = request.scope.get("route")
+    chunks: list[bytes] = []
+    total = 0
+
+    while True:
+        message = await receive()
+        if message["type"] == "http.disconnect":
+            return b""
+        if message["type"] != "http.request":
+            continue
+
+        chunk = message.get("body", b"")
+        remaining = LIMITE_CUERPO - total
+        if len(chunk) > remaining:
+            # Solo se inspecciona el byte que cruza el límite; no se almacena el resto.
+            return None
+        chunks.append(chunk)
+        total += len(chunk)
+        if not message.get("more_body", False):
+            return b"".join(chunks)
+
+
+def _obtener_path_template(scope: Scope) -> str:
+    """Obtiene la plantilla de ruta sin registrar el path recibido."""
+    route: Any = scope.get("route")
     if route is not None and hasattr(route, "path"):
         return str(route.path)
-    # CR-05: Usar etiqueta constante para rutas no resueltas, nunca el path recibido
     return "<unmatched>"

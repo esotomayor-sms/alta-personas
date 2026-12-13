@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -19,6 +19,7 @@ from alta_personas.modules.personas.domain.persona import (
     TipoDocumento,
 )
 from alta_personas.modules.personas.infrastructure.repositorio_sql import RepositorioPersonasSQL
+from alta_personas.modules.personas.infrastructure.tabla_personas import personas
 from alta_personas.shared.db import metadata
 
 
@@ -134,20 +135,21 @@ class TestAltaPersona:
             servicio.ejecutar(datos_duplicados)
 
     @pytest.mark.req("FEAT-000:REQ-01.4")
+    @pytest.mark.req("FEAT-000:REQ-01.12")
     def test_alta_persona_confirma_una_sola_vez(
         self,
         clock_fijo: ClockFijo,
         session: Session,
         datos_alta_validos: DatosAlta,
     ) -> None:
-        """AltaPersona llama a confirmar exactamente una vez."""
+        """AltaPersona llama a confirmar exactamente una vez mediante el spy."""
         repositorio = RepositorioPersonasSQL(session)
-        servicio = AltaPersona(repositorio, clock_fijo)
+        repositorio_spy = MagicMock(wraps=repositorio)
+        servicio = AltaPersona(repositorio_spy, clock_fijo)
 
         servicio.ejecutar(datos_alta_validos)
 
-        # La sesión ya hizo commit, verificar que no hay transacción pendiente
-        # (no hay forma directa de verificar esto, pero si no hay error, pasó)
+        assert repositorio_spy.confirmar.call_count == 1
 
     @pytest.mark.req("FEAT-000:REQ-01.4")
     def test_alta_persona_error_revierte(
@@ -166,21 +168,18 @@ class TestAltaPersona:
                 servicio.ejecutar(datos_alta_validos)
 
     @pytest.mark.req("FEAT-000:REQ-01.4")
+    @pytest.mark.req("FEAT-000:REQ-01.12")
     def test_alta_persona_error_no_persiste(
         self,
         clock_fijo: ClockFijo,
         session: Session,
         datos_alta_validos: DatosAlta,
     ) -> None:
-        """AltaPersona no persiste si hay error."""
+        """Una segunda Alta que falla en confirmar se revierte y no queda persistida."""
         repositorio = RepositorioPersonasSQL(session)
-        servicio = AltaPersona(repositorio, clock_fijo)
+        AltaPersona(repositorio, clock_fijo).ejecutar(datos_alta_validos)
 
-        # Primero crear una persona
-        servicio.ejecutar(datos_alta_validos)
-
-        # Intentar crear otra con error
-        datos2 = DatosAlta(
+        datos_segunda_alta = DatosAlta(
             nombre="Otro",
             apellido="Nombre",
             tipo_documento=TipoDocumento.DNI,
@@ -188,12 +187,16 @@ class TestAltaPersona:
             fecha_nacimiento=date(1995, 1, 1),
             email=None,
         )
-        with patch.object(repositorio, "confirmar", side_effect=RuntimeError("Error")):
-            with pytest.raises(RuntimeError):
-                servicio.ejecutar(datos2)
+        repositorio_spy = MagicMock(wraps=repositorio)
+        repositorio_spy.confirmar.side_effect = RuntimeError("fallo de confirmar")
+        servicio = AltaPersona(repositorio_spy, clock_fijo)
 
-        # La primera persona sigue existiendo
-        # (verificado implícitamente por el rollback)
+        with pytest.raises(RuntimeError):
+            servicio.ejecutar(datos_segunda_alta)
+
+        assert repositorio_spy.confirmar.call_count == 1
+        assert repositorio_spy.revertir.call_count == 1
+        assert session.scalar(select(func.count()).select_from(personas)) == 1
 
     @pytest.mark.req("FEAT-000:REQ-01.1")
     def test_alta_persona_sin_email(

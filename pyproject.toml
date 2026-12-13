@@ -9,6 +9,7 @@ dependencies = [
     "pyjwt>=2.8",
     "pydantic-settings>=2.0",
     "python-dateutil>=2.8",
+    "uvicorn>=0.30",
 ]
 
 [dependency-groups]

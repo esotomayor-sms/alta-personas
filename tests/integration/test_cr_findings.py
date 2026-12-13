@@ -13,7 +13,7 @@ from uuid import UUID
 import pytest
 from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -71,38 +71,83 @@ class TestCR01TablaRegistration:
             )
 
 
+async def _enviar_cuerpo_asgi(
+    app: Any,
+    body: bytes,
+    content_length: str | None,
+) -> list[dict[str, Any]]:
+    """Envía bytes ASGI crudos, sin que un cliente agregue Content-Length."""
+    chunks = iter((body[:4096], body[4096:]))
+    headers = [(b"content-type", b"text/plain")]
+    if content_length is not None:
+        headers.append((b"content-length", content_length.encode("ascii")))
+
+    async def receive() -> dict[str, Any]:
+        try:
+            chunk = next(chunks)
+        except StopIteration:
+            return {"type": "http.disconnect"}
+        return {
+            "type": "http.request",
+            "body": chunk,
+            "more_body": len(chunk) < len(body),
+        }
+
+    mensajes: list[dict[str, Any]] = []
+
+    async def send(message: dict[str, Any]) -> None:
+        mensajes.append(message)
+
+    await app(
+        {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "http",
+            "path": "/personas",
+            "raw_path": b"/personas",
+            "query_string": b"marcador=sin-validar",
+            "headers": headers,
+            "client": ("127.0.0.1", 1234),
+            "server": ("testserver", 80),
+            "root_path": "",
+        },
+        receive,
+        send,
+    )
+    return mensajes
+
+
 class TestCR02BodySizeLimit:
     """CR-02: Verificar que el límite de cuerpo no se puede eludir."""
 
+    @pytest.mark.req("FEAT-000:REQ-01.5")
     @pytest.mark.asyncio
-    async def test_cuerpo_sin_content_length_mayor_8192_responde_413(self) -> None:
-        """CR-02: Un cuerpo mayor a 8192 bytes sin Content-Length responde 413."""
-        from fastapi.testclient import TestClient
-
+    @pytest.mark.parametrize("content_length", [None, "12"])
+    async def test_cuerpo_crudo_mayor_8192_responde_413_antes_de_validar(
+        self, content_length: str | None
+    ) -> None:
+        """Un cuerpo sin o con Content-Length incorrecto no alcanza el router."""
         settings = Settings(database_url=__import__("pydantic").SecretStr("sqlite://"))
-        clock = ClockFijo(date(2024, 1, 15))
-        app = crear_app(settings, clock)
+        app = crear_app(settings, ClockFijo(date(2024, 1, 15)))
+        metadata.create_all(app.state.engine)
 
-        with TestClient(app) as client:
-            # Crear un cuerpo mayor a 8192 bytes
-            payload = {
-                "nombre": "A" * 8000,
-                "apellido": "B" * 200,
-                "tipo_documento": "DNI",
-                "numero_documento": "12345678",
-                "fecha_nacimiento": "1990-05-17",
-            }
-
-            response = client.post(
-                "/personas",
-                json=payload,
-                headers={"Content-Type": "application/json"},
+        try:
+            mensajes = await _enviar_cuerpo_asgi(app, b"x" * 8193, content_length)
+            inicio = next(
+                message for message in mensajes if message["type"] == "http.response.start"
+            )
+            cuerpo = next(
+                message for message in mensajes if message["type"] == "http.response.body"
             )
 
-            # Debe ser 413, no 500 ni 201
-            assert response.status_code == 413, f"Expected 413, got {response.status_code}"
-            data = response.json()
-            assert data["code"] == "CUERPO_DEMASIADO_GRANDE"
+            assert inicio["status"] == 413
+            assert json.loads(cuerpo["body"])["code"] == "CUERPO_DEMASIADO_GRANDE"
+            with app.state.engine.connect() as connection:
+                assert connection.scalar(select(func.count()).select_from(personas)) == 0
+        finally:
+            app.state.engine.dispose()
 
 
 class TestCR03ContentTypeValidation:
@@ -522,80 +567,128 @@ class TestCR12LogRecordInspection:
 
 
 class TestCR15Forced500Errors:
-    """CR-15: Verificar REQ-01.11 y REQ-01.12 (500 forzado).
+    """CR-15: Verifica respuestas 500 seguras y la reversión de transacciones."""
 
-    NOTA: El TestClient de Starlette relanza excepciones después de manejarlas,
-    lo que hace difícil testear el 500 con mocks. El handler de error interno
-    se verifica con los tests de integración existentes que causan errores reales.
-    """
+    @staticmethod
+    def _capturar_logs() -> tuple[logging.Logger, logging.Handler, list[logging.LogRecord]]:
+        records: list[logging.LogRecord] = []
 
-    @pytest.mark.req("FEAT-000:REQ-01.11")
-    def test_handler_500_registra_error(self) -> None:
-        """CR-15: El handler de error interno registra el error."""
-        settings = Settings(database_url=__import__("pydantic").SecretStr("sqlite://"))
-        clock = ClockFijo(date(2024, 1, 15))
-        app = crear_app(settings, clock)
-
-        # Capturar logs
         class LogCapture(logging.Handler):
-            def __init__(self) -> None:
-                super().__init__()
-                self.records: list[logging.LogRecord] = []
-
             def emit(self, record: logging.LogRecord) -> None:
-                self.records.append(record)
+                records.append(record)
 
-        handler = LogCapture()
         logger = logging.getLogger("alta_personas")
+        handler = LogCapture()
         logger.addHandler(handler)
         logger.setLevel(logging.INFO)
+        return logger, handler, records
 
+    @pytest.mark.req("FEAT-000:REQ-01.11")
+    @pytest.mark.req("FEAT-000:REQ-01.12")
+    def test_falla_inesperada_revierte_y_responde_500_seguro(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Un fallo de confirmar no persiste datos ni revela la entrada en logs."""
+        from alta_personas.modules.personas.infrastructure.repositorio_sql import (
+            RepositorioPersonasSQL,
+        )
+
+        settings = Settings(database_url=__import__("pydantic").SecretStr("sqlite://"))
+        app = crear_app(settings, ClockFijo(date(2024, 1, 15)))
+        logger, handler, records = self._capturar_logs()
+
+        def confirmar_falla(_: RepositorioPersonasSQL) -> None:
+            raise RuntimeError("fallo-interno-marcado")
+
+        monkeypatch.setattr(RepositorioPersonasSQL, "confirmar", confirmar_falla)
         try:
             with TestClient(app, raise_server_exceptions=False) as client:
-                # El handler de error interno está registrado
-                # Verificamos que la app responde a peticiones normales
-                payload = {
-                    "nombre": "Test",
-                    "apellido": "Normal",
-                    "tipo_documento": "DNI",
-                    "numero_documento": "11111111",
-                    "fecha_nacimiento": "1990-01-01",
-                }
                 response = client.post(
                     "/personas",
-                    json=payload,
+                    json={
+                        "nombre": "NombreMarcado500",
+                        "apellido": "ApellidoMarcado500",
+                        "tipo_documento": "DNI",
+                        "numero_documento": "12121212",
+                        "fecha_nacimiento": "1990-01-01",
+                        "email": "marcado500@example.test",
+                    },
                     headers={"Content-Type": "application/json"},
                 )
-                assert response.status_code == 201
+
+                assert response.status_code == 500
+                data = response.json()
+                assert data["code"] == "ERROR_INTERNO"
+                assert data["correlation_id"] == response.headers["X-Correlation-ID"]
+                assert "NombreMarcado500" not in response.text
+                assert "fallo-interno-marcado" not in response.text
+                with app.state.engine.connect() as connection:
+                    assert connection.scalar(select(func.count()).select_from(personas)) == 0
         finally:
             logger.removeHandler(handler)
 
+        logs = "\n".join(f"{record.getMessage()} {record.__dict__}" for record in records)
+        assert "NombreMarcado500" not in logs
+        assert "marcado500@example.test" not in logs
+        assert "fallo-interno-marcado" not in logs
+        assert any(getattr(record, "status", None) == 500 for record in records)
+
     @pytest.mark.req("FEAT-000:REQ-01.11")
-    def test_integrity_error_ajeno_a_documento_es_500(self) -> None:
-        """CR-15: Un IntegrityError que no es de documento responde 500."""
+    @pytest.mark.req("FEAT-000:REQ-01.12")
+    def test_integrity_error_de_clave_primaria_responde_500_y_no_agrega_fila(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Un IntegrityError ajeno al Documento deja solamente la primera fila."""
+        from alta_personas.modules.personas.application import alta_persona
+        from uuid import UUID
+
         settings = Settings(database_url=__import__("pydantic").SecretStr("sqlite://"))
-        clock = ClockFijo(date(2024, 1, 15))
-        app = crear_app(settings, clock)
+        app = crear_app(settings, ClockFijo(date(2024, 1, 15)))
+        logger, handler, records = self._capturar_logs()
+        monkeypatch.setattr(
+            alta_persona, "uuid4", lambda: UUID("00000000-0000-4000-8000-000000000001")
+        )
 
-        with TestClient(app) as client:
-            # Primera alta
-            payload1 = {
-                "nombre": "Juan",
-                "apellido": "Pérez",
-                "tipo_documento": "DNI",
-                "numero_documento": "11111111",
-                "fecha_nacimiento": "1990-01-01",
-            }
-            response1 = client.post(
-                "/personas",
-                json=payload1,
-                headers={"Content-Type": "application/json"},
-            )
-            assert response1.status_code == 201
+        try:
+            with TestClient(app, raise_server_exceptions=False) as client:
+                primera = client.post(
+                    "/personas",
+                    json={
+                        "nombre": "Primera",
+                        "apellido": "Persona",
+                        "tipo_documento": "DNI",
+                        "numero_documento": "13131313",
+                        "fecha_nacimiento": "1990-01-01",
+                    },
+                    headers={"Content-Type": "application/json"},
+                )
+                assert primera.status_code == 201
 
-            # Intentar alta con el mismo ID (requeriría mockear uuid4)
-            # En su lugar, verificamos que el comportamiento normal funciona
-            # Este test se cubre indirectamente por los otros tests de 500
+                response = client.post(
+                    "/personas",
+                    json={
+                        "nombre": "SegundaMarcada",
+                        "apellido": "Persona",
+                        "tipo_documento": "DNI",
+                        "numero_documento": "14141414",
+                        "fecha_nacimiento": "1990-01-01",
+                    },
+                    headers={"Content-Type": "application/json"},
+                )
+
+                assert response.status_code == 500
+                data = response.json()
+                assert data["code"] == "ERROR_INTERNO"
+                assert data["correlation_id"] == response.headers["X-Correlation-ID"]
+                assert "SegundaMarcada" not in response.text
+                with app.state.engine.connect() as connection:
+                    assert connection.scalar(select(func.count()).select_from(personas)) == 1
+        finally:
+            logger.removeHandler(handler)
+
+        logs = "\n".join(f"{record.getMessage()} {record.__dict__}" for record in records)
+        assert "SegundaMarcada" not in logs
+        assert any(getattr(record, "status", None) == 500 for record in records)
 
 
 class TestCR16MissingCases:

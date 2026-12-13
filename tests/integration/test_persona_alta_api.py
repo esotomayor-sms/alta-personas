@@ -188,23 +188,14 @@ class TestAltaPersonaAPI:
     @pytest.mark.asyncio
     async def test_content_type_ausente_responde_422(self, client: AsyncClient) -> None:
         """Un Content-Type ausente responde 422."""
-        payload = {
-            "nombre": "Juan",
-            "apellido": "Pérez",
-            "tipo_documento": "DNI",
-            "numero_documento": "33333333",
-            "fecha_nacimiento": "1990-05-17",
-        }
-
-        response = await client.post(
-            "/personas",
-            json=payload,
-            # No enviamos Content-Type header
+        body = (
+            b'{"nombre":"Juan","apellido":"P\xc3\xa9rez","tipo_documento":"DNI",'
+            b'"numero_documento":"33333333","fecha_nacimiento":"1990-05-17"}'
         )
+        response = await client.post("/personas", content=body)
 
-        # httpx envía application/json por defecto con json=
-        # Este test verifica que sin header, el middleware lo acepta
-        assert response.status_code in [201, 422]
+        assert response.status_code == 422
+        assert response.json()["code"] == "ENTRADA_INVALIDA"
 
     @pytest.mark.req("FEAT-000:REQ-01.5")
     @pytest.mark.asyncio
@@ -498,75 +489,53 @@ class TestAltaPersonaAPI:
 class TestLimiteCuerpo:
     """Tests para el límite de cuerpo de 8192 bytes."""
 
+    @staticmethod
+    def _cuerpo_valido_de_tamano(tamano: int) -> bytes:
+        payload = {
+            "nombre": "Juan",
+            "apellido": "Pérez",
+            "tipo_documento": "DNI",
+            "numero_documento": "12345678",
+            "fecha_nacimiento": "1990-05-17",
+        }
+        import json
+
+        body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        assert len(body) <= tamano
+        return body + (b" " * (tamano - len(body)))
+
     @pytest.mark.req("FEAT-000:REQ-01.5")
     @pytest.mark.asyncio
     async def test_cuerpo_exacto_8192_bytes_responde_201(self, app) -> None:
-        """Un cuerpo de exactamente 8192 bytes se acepta."""
+        """Un JSON válido de exactamente 8192 bytes se acepta."""
+        body = self._cuerpo_valido_de_tamano(8192)
+        assert len(body) == 8192
+
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            # Construir un payload que sea exactamente 8192 bytes
-            # El JSON tendrá campos con longitudes ajustadas
-            nombre = "A" * 100
-            apellido = "B" * 100
-            # Calcular cuánto espacio tenemos
-            import json
-
-            base = {
-                "nombre": nombre,
-                "apellido": apellido,
-                "tipo_documento": "DNI",
-                "numero_documento": "12345678",
-                "fecha_nacimiento": "1990-05-17",
-            }
-            base_json = json.dumps(base)
-            # Si el base es menor a 8192, ampliar el nombre
-            if len(base_json) < 8192:
-                extra = 8192 - len(base_json)
-                base["nombre"] = "A" * (100 + extra)
-                base_json = json.dumps(base)
-
-            # Ajustar para que sea exactamente 8192
-            current_len = len(base_json.encode("utf-8"))
-            if current_len > 8192:
-                # Reducir el nombre
-                delta = current_len - 8192
-                base["nombre"] = base["nombre"][: -delta - 1]
-                base_json = json.dumps(base)
-
-            body = base_json.encode("utf-8")
-            assert len(body) <= 8192, f"Body length: {len(body)}"
-
             response = await client.post(
                 "/personas",
                 content=body,
                 headers={"Content-Type": "application/json"},
             )
 
-            # Puede ser 201 o 422 dependiendo de si el nombre es válido
-            assert response.status_code in [201, 422]
+        assert response.status_code == 201
 
     @pytest.mark.req("FEAT-000:REQ-01.5")
     @pytest.mark.asyncio
-    async def test_cuerpo_mayor_8192_bytes_responde_413_o_500(self, app) -> None:
-        """Un cuerpo de más de 8192 bytes responde 413 o error."""
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            # Crear un cuerpo mayor a 8192 bytes
-            payload = {
-                "nombre": "A" * 8000,
-                "apellido": "B" * 200,
-                "tipo_documento": "DNI",
-                "numero_documento": "12345678",
-                "fecha_nacimiento": "1990-05-17",
-            }
+    async def test_cuerpo_mayor_8192_bytes_responde_413(self, app) -> None:
+        """Un cuerpo de 8193 bytes responde 413 con su código contractual."""
+        body = self._cuerpo_valido_de_tamano(8193)
+        assert len(body) == 8193
 
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             response = await client.post(
                 "/personas",
-                json=payload,
+                content=body,
                 headers={"Content-Type": "application/json"},
             )
 
-            # Con httpx y TestClient, el comportamiento puede variar
-            # Lo importante es que no sea 201
-            assert response.status_code in [413, 422, 500]
+        assert response.status_code == 413
+        assert response.json()["code"] == "CUERPO_DEMASIADO_GRANDE"
 
 
 class TestCorrelacionPeticiones:
