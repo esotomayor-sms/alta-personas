@@ -28,9 +28,10 @@ lifecycle:
     client_evidence: Autorización explícita del usuario en la solicitud de firmas Gate 1
   gate_2_antigravity_validation:
     verdict: REJECTED
-    attempts: 1
-    last_evaluated_commit: 1f644d753594066f571cb6d1d9f41b16ea72987a
-    last_report_path: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json
+    attempts: 2
+    last_evaluated_commit: 14b0a98101832a22a22f128593eaaa78bc96f7f2
+    last_report_path: 
+      .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-002-14b0a98101832a22a22f128593eaaa78bc96f7f2/validation-report.json
     gatekeeper_version: 0.4.0
     infrastructure_observations:
     - code: GEMINI_RESOURCE_EXHAUSTED
