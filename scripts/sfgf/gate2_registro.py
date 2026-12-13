@@ -144,6 +144,39 @@ def leer_reporte(contenido: bytes, feature_id: str) -> dict[str, Any]:
     return datos
 
 
+def validar_reporte_gate2_aprobado(
+    spec: Path, lifecycle: dict[str, Any], feature_id: str
+) -> Path:
+    """Devuelve el reporte Gate 2 aprobado, regular y archivado para una Feature.
+
+    Esta comprobación local no sustituye `verificar_gate2`, que coteja el archivo con el artefacto
+    de CI. Protege los límites posteriores (Gate 3 y release) de metadatos o rutas incompletas.
+    """
+    bloque = lifecycle.get("gate_2_antigravity_validation") or {}
+    evaluado = str(bloque.get("last_evaluated_commit") or "")
+    intentos = bloque.get("attempts")
+    ruta_guardada = str(bloque.get("last_report_path") or "")
+    if bloque.get("verdict") != "APPROVED" or not evaluado or not isinstance(intentos, int):
+        raise RegistroError("el bloque Gate 2 no registra un APPROVED completo")
+    if intentos < 1 or not ruta_guardada:
+        raise RegistroError("faltan el intento o la ruta del reporte Gate 2")
+    raiz = repo_root()
+    esperado = spec / "gate2-history" / f"attempt-{intentos:03d}-{evaluado}" / "validation-report.json"
+    try:
+        relativa_esperada = esperado.relative_to(raiz).as_posix()
+    except ValueError as exc:
+        raise RegistroError("la spec Gate 2 no está dentro del repositorio") from exc
+    if ruta_guardada != relativa_esperada:
+        raise RegistroError("la ruta Gate 2 no apunta al reporte registrado para el intento")
+    reporte = raiz / ruta_guardada
+    if reporte.is_symlink() or not reporte.is_file():
+        raise RegistroError("el reporte Gate 2 registrado no es un archivo regular")
+    datos = leer_reporte(reporte.read_bytes(), feature_id)
+    if datos["evaluated_commit"] != evaluado or datos["verdict"] != "APPROVED":
+        raise RegistroError("el reporte Gate 2 no coincide con el registro APPROVED")
+    return reporte
+
+
 def bloque_del_gate_2(feature_id: str) -> tuple[Path, dict[str, Any], dict[str, Any]]:
     """Carpeta de la spec, el `lifecycle` y el bloque del Gate 2 de una Feature."""
     spec = find_spec(feature_id)

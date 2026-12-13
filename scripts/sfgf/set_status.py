@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import sys
 
+from .gate2_registro import RegistroError, validar_reporte_gate2_aprobado
 from .helpers import find_spec, load_yaml, write_yaml
 from .validar_handoff_gate2 import HandoffError, validar as validar_handoff_gate2
 from .validate_metas import release_errors
@@ -68,6 +69,12 @@ def main() -> int:
             return 1
         if not lifecycle.get("requirements_sha256"):
             print("error: falta el requirements_sha256 (ejecutá record_freeze.py)", file=sys.stderr)
+            return 1
+    if args.to in {"CLIENT_SHOWCASE", "RELEASED"}:
+        try:
+            validar_reporte_gate2_aprobado(spec, lifecycle, args.feature)
+        except RegistroError as exc:
+            print(f"error: {args.to} requiere Gate 2 registrado y APPROVED: {exc}", file=sys.stderr)
             return 1
     if args.to == "RELEASED" and (errores := release_errors(args.feature, lifecycle)):
         print("error: " + "; ".join(errores), file=sys.stderr)

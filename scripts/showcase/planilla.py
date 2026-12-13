@@ -16,6 +16,7 @@ import re
 import sys
 from pathlib import Path
 
+from scripts.sfgf.gate2_registro import RegistroError, validar_reporte_gate2_aprobado
 from scripts.sfgf.helpers import load_yaml, repo_root, spec_dirs
 from scripts.showcase.guion import PASOS
 
@@ -43,7 +44,7 @@ def planilla(spec: Path, mapa: dict[str, list[int]]) -> tuple[str, str]:
     meta = load_yaml(spec / "feature-meta.yaml")
     fid, lc = meta["feature_id"], meta["lifecycle"]
     g2 = lc["gate_2_antigravity_validation"]
-    reporte = repo_root() / str(g2.get("last_report_path", ""))
+    reporte = validar_reporte_gate2_aprobado(spec, lc, fid)
     funcional = reporte.parent / "functional.json"
     trazas: dict[str, dict] = {}
     if funcional.is_file():
@@ -94,14 +95,14 @@ def planilla(spec: Path, mapa: dict[str, list[int]]) -> tuple[str, str]:
         + "\n".join(filas)
         + """
 
-## Firmas
-| Rol | Nombre | Firma | Fecha |
-| :--- | :--- | :--- | :--- |
-| Cliente — IT (Administración de equipos) | | | |
-| Cliente — RRHH | | | |
-| Spec Architect | | | |
+## Recibo de aprobación
+La evidencia de las firmas de **Cliente — IT**, **Cliente — RRHH** y **Spec Architect** queda en
+un recibo UAT inmutable y con acceso controlado, fuera de este repositorio. No se escriben nombres
+ni firmas en esta planilla ni en `feature-meta.yaml`. Al registrar el resultado se conserva solo la
+referencia opaca y el SHA-256 del recibo.
 
-> Al firmar, la Feature pasa de `CLIENT_SHOWCASE` a `RELEASED` (merge y tag de versión).
+> Con una aceptación registrada, la Feature puede pasar de `CLIENT_SHOWCASE` a `RELEASED` (merge y
+tag de versión).
 """
     )
     return fid, md
@@ -115,21 +116,20 @@ def main() -> int:
     args = parser.parse_args()
     raiz = repo_root()
     salida = raiz / SALIDA
-    salida.mkdir(parents=True, exist_ok=True)
     mapa = pasos_por_clausula()
-    desactualizadas = []
+    generadas: list[tuple[str, str]] = []
     for spec in spec_dirs():
         meta = load_yaml(spec / "feature-meta.yaml")
         if meta["lifecycle"]["status"] not in ("CLIENT_SHOWCASE", "RELEASED"):
             continue
-        fid, md = planilla(spec, mapa)
-        destino = salida / f"UAT-{fid}.md"
-        if args.check:
-            if not destino.is_file() or destino.read_text() != md:
-                desactualizadas.append(destino.name)
-        else:
-            destino.write_text(md)
-            print(f"[uat] {destino.relative_to(raiz)}")
+        try:
+            generadas.append(planilla(spec, mapa))
+        except RegistroError as exc:
+            print(
+                f"error: {meta['feature_id']} no tiene evidencia Gate 2 registrada y APPROVED: {exc}",
+                file=sys.stderr,
+            )
+            return 1
     conocidas = {
         c
         for spec in spec_dirs()
@@ -145,6 +145,16 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
+    desactualizadas = []
+    for fid, md in generadas:
+        destino = salida / f"UAT-{fid}.md"
+        if args.check:
+            if not destino.is_file() or destino.read_text() != md:
+                desactualizadas.append(destino.name)
+        else:
+            salida.mkdir(parents=True, exist_ok=True)
+            destino.write_text(md)
+            print(f"[uat] {destino.relative_to(raiz)}")
     if desactualizadas:
         print(f"error: planillas desactualizadas: {', '.join(desactualizadas)}", file=sys.stderr)
         return 1

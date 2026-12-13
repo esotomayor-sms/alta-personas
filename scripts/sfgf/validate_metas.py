@@ -8,6 +8,7 @@ from __future__ import annotations
 import sys
 from typing import Any
 
+from .gate2_registro import RegistroError, validar_reporte_gate2_aprobado
 from .helpers import load_yaml, spec_dirs
 
 ALLOWED_STATUS = {
@@ -31,20 +32,24 @@ _PAST_GATE1 = {
 
 
 def release_errors(fid: str, lifecycle: dict[str, Any]) -> list[str]:
-    """`RELEASED` exige Gate 2 APPROVED, Gate 3 aceptado y firmas reales (no simuladas)."""
+    """`RELEASED` exige Gate 2 registrado, Gate 3 aceptado y recibo no sensible."""
     errores = []
     if (lifecycle.get("gate_2_antigravity_validation") or {}).get("verdict") != "APPROVED":
         errores.append(f"{fid}: RELEASED sin Gate 2 APPROVED")
     uat = lifecycle.get("gate_3_client_uat") or {}
-    if not (uat.get("accepted") and uat.get("accepted_by") and uat.get("accepted_at")):
+    if not (
+        uat.get("accepted")
+        and uat.get("accepted_at")
+        and uat.get("receipt_ref")
+        and uat.get("receipt_sha256")
+    ):
         errores.append(
-            f"{fid}: RELEASED sin aceptación del Gate 3 (accepted, accepted_by, accepted_at)"
+            f"{fid}: RELEASED sin aceptación Gate 3 con recibo (accepted, accepted_at, receipt_ref, receipt_sha256)"
         )
     signoff = lifecycle.get("gate_1_spec_signoff") or {}
     firmas = [
         signoff.get("client_approver") or "",
         signoff.get("architect_approver") or "",
-        uat.get("accepted_by") or "",
     ]
     if any("simulado" in f.lower() for f in firmas):
         errores.append(f"{fid}: RELEASED con firmas simuladas: hacen falta las firmas reales")
@@ -77,6 +82,11 @@ def main() -> int:
                 errors.append(f"{fid}: en {status} sin sign-off del Gate 1 completo")
             if not lifecycle.get("requirements_sha256"):
                 errors.append(f"{fid}: en {status} sin requirements_sha256")
+        if status in {"CLIENT_SHOWCASE", "RELEASED"}:
+            try:
+                validar_reporte_gate2_aprobado(spec, lifecycle, str(fid))
+            except RegistroError as exc:
+                errors.append(f"{fid}: {status} sin reporte Gate 2 registrado y APPROVED ({exc})")
         if status == "RELEASED":
             errors.extend(release_errors(fid, lifecycle))
     for fid, meta in by_id.items():

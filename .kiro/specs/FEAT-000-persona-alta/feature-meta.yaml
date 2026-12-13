@@ -33,8 +33,9 @@ lifecycle:
     last_report_path: ''
   gate_3_client_uat:
     accepted: false
-    accepted_by: ''
     accepted_at:
+    receipt_ref: ''
+    receipt_sha256: ''
     merged_pr_url: ''
 telemetry:
   worktree_branch: feat/FEAT-000-persona-alta

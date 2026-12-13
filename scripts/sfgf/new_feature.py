@@ -65,8 +65,9 @@ def main() -> int:
             },
             "gate_3_client_uat": {
                 "accepted": False,
-                "accepted_by": "",
                 "accepted_at": None,
+                "receipt_ref": "",
+                "receipt_sha256": "",
                 "merged_pr_url": "",
             },
         },
