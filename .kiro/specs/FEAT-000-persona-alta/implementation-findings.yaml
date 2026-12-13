@@ -272,8 +272,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-REFS-001]
   affected_requirement: referencias
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Esperar evidencia independiente del clean-room en CI; no fabricar referencias de líneas.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La evidencia de referencias solo puede confirmarse por una nueva ejecución independiente.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -285,8 +288,11 @@ findings:
   severity: CRITICAL
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-TRACE-001]
   affected_requirement: REQ-01.6
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -298,8 +304,11 @@ findings:
   severity: CRITICAL
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-TRACE-002]
   affected_requirement: REQ-01.11
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -311,8 +320,11 @@ findings:
   severity: CRITICAL
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-TRACE-003]
   affected_requirement: REQ-01.12
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -324,8 +336,11 @@ findings:
   severity: CRITICAL
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-TRACE-004]
   affected_requirement: REQ-01.13
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -337,8 +352,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-PROP-001]
   affected_requirement: PROP-01
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -350,8 +368,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-PROP-002]
   affected_requirement: PROP-02
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -363,8 +384,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-PROP-003]
   affected_requirement: PROP-03
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -376,8 +400,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-PROP-004]
   affected_requirement: PROP-04
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -389,8 +416,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-PROP-005]
   affected_requirement: PROP-05
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -402,8 +432,11 @@ findings:
   severity: CRITICAL
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-FUNC-001]
   affected_requirement: REQ-01.13
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -415,8 +448,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-FUNC-002]
   affected_requirement: REQ-01.11
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -428,8 +464,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-FUNC-003]
   affected_requirement: REQ-01.12
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -441,8 +480,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-FUNC-004]
   affected_requirement: REQ-01.6
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -454,8 +496,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-FUNC-005]
   affected_requirement: PROP-01
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -467,8 +512,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-FUNC-006]
   affected_requirement: PROP-02
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -480,8 +528,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-FUNC-007]
   affected_requirement: PROP-03
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -493,8 +544,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-FUNC-008]
   affected_requirement: PROP-05
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -506,8 +560,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-QUAL-001]
   affected_requirement: REQ-01.4
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -519,8 +576,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-QUAL-002]
   affected_requirement: REQ-01.1
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -532,8 +592,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-QUAL-003]
   affected_requirement: REQ-01.5
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -545,8 +608,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-QUAL-004]
   affected_requirement: REQ-01.5
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -558,8 +624,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-QUAL-005]
   affected_requirement: REQ-01.4
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -571,8 +640,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-QUAL-006]
   affected_requirement: REQ-01.3
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -584,8 +656,11 @@ findings:
   severity: CRITICAL
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-SEC-001]
   affected_requirement: REQ-01.13
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -597,8 +672,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-SEC-002]
   affected_requirement: security-policies.md#sec-input-validation
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -610,8 +688,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-SEC-003]
   affected_requirement: security-policies.md#sec-secure-error-handling
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -623,8 +704,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-SEC-004]
   affected_requirement: security-policies.md#sec-secure-error-handling
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -636,8 +720,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-SEC-005]
   affected_requirement: security-policies.md#sec-input-validation
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -649,8 +736,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-SEC-006]
   affected_requirement: security-policies.md#sec-input-validation
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
@@ -662,8 +752,11 @@ findings:
   severity: HIGH
   evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#ci-security
   affected_requirement: secretos y escaneo de historial
-  disposition: PENDIENTE_EVIDENCIA_CI
+  disposition: DIFERIDO
   decision: Fixture reemplazado sin conservar ni registrar el valor detectado; el escaneo local y CI deben confirmar historia limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
   risk: Un valor con apariencia de credencial en el historial impide la validación de seguridad.
   owner: Responsable de la Feature FEAT-000
   destination: Gate 2 intento 2
