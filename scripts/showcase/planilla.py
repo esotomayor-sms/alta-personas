@@ -76,8 +76,10 @@ def planilla(spec: Path, mapa: dict[str, list[int]]) -> tuple[str, str]:
 | Estado actual | `{lc["status"]}` |
 
 ## Cómo se usa
-1. Se corre el guion con `uv run python -m scripts.showcase.guion --pausa`.
-2. En cada paso, quien acepta marca **Sí** en las cláusulas que el paso demuestra.
+1. Se corre el guion con `uv run python -m scripts.showcase.guion --pausa`. Entre pasos,
+   el operador confirma con Enter. Para automatización sin pausas se usa `--no-interactivo`.
+2. En cada paso, quienes aceptan por **Cliente — IT** y **Cliente — RRHH** marcan **Sí** en las
+   cláusulas que el paso demuestra.
 3. Las cláusulas marcadas "Evidencia técnica (Gate 2)" se revisan sobre el reporte del Gate 2
    (`validation-report.md`): son comportamientos que una demo no puede mostrar (concurrencia,
    logs, límites de tamaño, orden de validaciones).
