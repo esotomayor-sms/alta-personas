@@ -25,18 +25,19 @@ updated_by: "update_progress"
 
 ## 1. Estado actual
 <!-- sfgf:generated:start -->
-- **Estado**: `INDEPENDENT_VALIDATION`
+- **Estado**: `AGENT_BUILDING`
 - **Tareas**: 0/9 tareas
-- **Último commit**: `021e58c`
-- **Tests**: 0/0 OK
-- **Gate 2**: intento 0 — `PENDING`
-- **Actualizado**: 2026-12-12T16:33:30+00:00
+- **Último commit**: `4a0f437`
+- **Tests**: sin ejecución reciente
+- **Gate 2**: intento 1 — `REJECTED`
+- **Actualizado**: 2026-12-13T03:03:55+00:00
 <!-- sfgf:generated:end -->
+
 
 
 ## 2. Próximo paso
 
-Corrección de findings de revisión interna completada. Feature lista para Gate 2. Ejecutar `uv run python -m scripts.sfgf.lint_spec --feature FEAT-000 --cierre` y luego pasar a `INDEPENDENT_VALIDATION` en `feature-meta.yaml`.
+FEAT-002 completada localmente. Un paso posterior autorizado puede hacer push y observar el intento 2 de Gate 2 en CI; no ejecutar Gate 2 ni Gate 3 localmente.
 
 ## 3. Decisiones tomadas
 > Decisiones de implementación no explícitas en `design.md`. Se pasan a `design.md` al cerrar la Feature.
@@ -83,6 +84,7 @@ Corrección de findings de revisión interna completada. Feature lista para Gate
 ## 7. Bitácora (últimas 10 entradas)
 | Fecha y hora (UTC) | Wave | Autor | Entrada |
 | :---: | :---: | :--- | :--- |
+| 2026-12-13T00:05:00Z | FEAT-002 | Kiro | Reconstruida la evidencia PBT PROP-01 a PROP-05 sobre `crear_app` real, registrados los hallazgos formales críticos/altos y añadida la supresión Gitleaks por fingerprint exacto del falso positivo archivado. Verificaciones locales completas aprobadas; variable no secreta configurada y título del PR corregido. Sin push ni Gate 2/Gate 3 local. |
 | 2026-12-12T16:15:00Z | Corrección | Kiro | Corregidos findings adicionales de revisión interna (CR-04 a CR-16): UTF-16/UTF-32 rejection, log en 500, LogRecord inspection, JSON no objeto, claves duplicadas, 404/405 sin reflejar datos, postcondiciones unitarias. 93 tests, 92% cobertura. |
 | 2026-12-12T15:05:00Z | Corrección | Kiro | Corregidos 15 findings de revisión interna (CR-01 a CR-15): tables registration, body size bypass, Content-Type params, path template fallback, logs 413, date.fromisoformat, coverage omit. 80 tests, 92% cobertura. Commit 276767f. |
 | 2026-12-12T04:10:00Z | Corrección | Kiro | Corregidos 13 findings de revisión interna (CR-01 a CR-13): email regex/null, fecha piso 1900, Content-Type 256 bytes, IntegrityError exacto, PBT sin max_examples, router usa wiring, logs con plantilla de ruta. 72 tests, 92% cobertura. |
