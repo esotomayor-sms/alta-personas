@@ -93,3 +93,6 @@ se ejecuta solo después de la remediación y de una nueva validación independi
   con findings de implementación, revisión interna o Gate 2.
 - Los informes XS deben ser breves, estructurados y reconciliar sus totales. La evidencia extensa
   queda en sus artefactos de auditoría, no en el resumen.
+
+## Preparación CI y aislamiento
+Gate 2 se ejecuta exclusivamente en CI, sobre el SHA de cabeza del PR y checkout limpio. CI publica `gate-report`; `registrar_gate2` archiva un artefacto real y la siguiente CI ejecuta `verificar_gate2`. No hay ejecución local ni simulada. Tras `APPROVED`, la sesión UAT separada sigue [Gate 3](sfgf-gate3-showcase.md); `REJECTED` conserva el informe y vuelve a remediación o a Change Request.
