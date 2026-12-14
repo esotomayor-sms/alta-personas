@@ -909,3 +909,36 @@ class TestCR13UnitPostconditions:
         assert row[2] == "original@test.com"
 
         session.close()
+
+
+@pytest.mark.req("FEAT-000:REQ-01.5")
+def test_error_inesperado_en_validacion_responde_500_seguro(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Una excepción ajena a ValidationError no se reclasifica como entrada inválida."""
+    from alta_personas.modules.personas.presentation.schemas import EntradaAltaPersona
+
+    settings = Settings(database_url=__import__("pydantic").SecretStr("sqlite://"))
+    app = crear_app(settings, ClockFijo(date(2024, 1, 15)))
+
+    def falla_inesperada(cls: object, datos: object) -> object:
+        raise RuntimeError("fallo-interno-marcado")
+
+    monkeypatch.setattr(EntradaAltaPersona, "model_validate", classmethod(falla_inesperada))
+    with TestClient(app, raise_server_exceptions=False) as client:
+        response = client.post(
+            "/personas",
+            json={
+                "nombre": "NombreMarcado500",
+                "apellido": "Apellido",
+                "tipo_documento": "DNI",
+                "numero_documento": "12345678",
+                "fecha_nacimiento": "1990-01-01",
+            },
+            headers={"Content-Type": "application/json"},
+        )
+
+    assert response.status_code == 500
+    assert response.json()["code"] == "ERROR_INTERNO"
+    assert "fallo-interno-marcado" not in response.text
+    assert "NombreMarcado500" not in response.text

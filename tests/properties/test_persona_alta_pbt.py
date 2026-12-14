@@ -255,14 +255,7 @@ class TestProp02UnicidadDocumento:
         nombres=st.lists(_texto_persona(), min_size=20, max_size=20),
         apellidos=st.lists(_texto_persona(), min_size=20, max_size=20),
         emails=st.lists(_email(), min_size=20, max_size=20),
-    )
-    @example(
-        hoy=date(2024, 1, 1),
-        documentos=[("DNI", "12345678"), ("PASAPORTE", "12345678")],
-        indices=[0, 1, 0, 1],
-        nombres=["Nombre"] * 20,
-        apellidos=["Apellido"] * 20,
-        emails=[None] * 20,
+        data=st.data(),
     )
     @pytest.mark.asyncio
     async def test_secuencia_conserva_primera_alta(
@@ -273,15 +266,26 @@ class TestProp02UnicidadDocumento:
         nombres: list[str],
         apellidos: list[str],
         emails: list[str | None],
+        data: st.DataObject,
     ) -> None:
-        nacimiento = date(1900, 1, 1)
         secuencia = [indice % len(documentos) for indice in indices]
+        nacimientos = [
+            data.draw(
+                st.dates(min_value=date(1900, 1, 1), max_value=_maximo_nacimiento_adulto(hoy)),
+                label=f"nacimiento-adulto-{posicion}",
+            )
+            for posicion in range(len(secuencia))
+        ]
         primeras: dict[tuple[str, str], dict[str, Any]] = {}
         async with _cliente(hoy) as (client, app):
             for posicion, indice in enumerate(secuencia):
                 documento = documentos[indice]
                 payload = _payload_valido(
-                    nombres[posicion], apellidos[posicion], documento, nacimiento, emails[posicion]
+                    nombres[posicion],
+                    apellidos[posicion],
+                    documento,
+                    nacimientos[posicion],
+                    emails[posicion],
                 )
                 response = await client.post("/personas", json=payload)
                 if documento in primeras:
@@ -302,6 +306,24 @@ class TestProp02UnicidadDocumento:
                 assert fila["numero_documento"] == primera["numero_documento"]
                 assert fila["fecha_nacimiento"] == date.fromisoformat(primera["fecha_nacimiento"])
                 assert fila["email"] == primera.get("email")
+
+    @pytest.mark.prop("FEAT-000:PROP-02")
+    @pytest.mark.req("FEAT-000:REQ-01.3")
+    @pytest.mark.asyncio
+    async def test_mismo_numero_con_tipos_distintos_no_es_duplicado(self) -> None:
+        """El Documento incluye tipo y número: DNI y PASAPORTE no colisionan."""
+        hoy = date(2024, 1, 1)
+        nacimiento = _maximo_nacimiento_adulto(hoy)
+        async with _cliente(hoy) as (client, app):
+            for tipo in ("DNI", "PASAPORTE"):
+                response = await client.post(
+                    "/personas",
+                    json=_payload_valido(
+                        "Nombre", "Apellido", (tipo, "12345678"), nacimiento, None
+                    ),
+                )
+                assert response.status_code == 201
+            assert _cantidad_personas(app) == 2
 
 
 class TestProp03MayoriaEdad:
@@ -344,32 +366,27 @@ def _mutaciones_invalidas() -> st.SearchStrategy[tuple[str, Any]]:
         st.none(),
     )
     texto_blanco = st.text(alphabet=" \t\r\n", min_size=1, max_size=100)
-    texto_largo = st.text(alphabet="a", min_size=101, max_size=1000)
+    texto_amplio = st.text(
+        alphabet=st.characters(exclude_categories=("Cs",)), min_size=0, max_size=1000
+    )
+    texto_largo = texto_amplio.filter(lambda texto: len(texto) > 100)
     texto_control = st.builds(
         lambda antes, despues: f"{antes}\x00{despues}",
-        st.text(alphabet="abc", max_size=50),
-        st.text(alphabet="abc", max_size=50),
+        texto_amplio.filter(lambda texto: len(texto) <= 50),
+        texto_amplio.filter(lambda texto: len(texto) <= 50),
     )
-    tipo_documento_invalido = st.one_of(
-        st.just("dni"),
-        st.text(alphabet="abcdefghijklmnopqrstuvwxyz", min_size=1, max_size=1000),
+    tipo_documento_invalido = texto_amplio.filter(lambda texto: texto not in {"DNI", "PASAPORTE"})
+    numero_dni_invalido = texto_amplio.filter(
+        lambda texto: not (texto.isascii() and texto.isdigit() and 7 <= len(texto) <= 8)
     )
-    numero_dni_invalido = st.one_of(
-        st.just("1234567\n"),
-        st.text(alphabet="x", min_size=0, max_size=1000),
-    )
-    numero_pasaporte_invalido = st.one_of(
-        st.just("ABC123\n"),
-        st.text(alphabet="-", min_size=0, max_size=1000),
+    numero_pasaporte_invalido = texto_amplio.filter(
+        lambda texto: not (texto.isascii() and texto.isalnum() and 6 <= len(texto) <= 9)
     )
     fecha_invalida = st.one_of(
         st.sampled_from(["1899-12-31", "1900-02-30", "no-es-fecha"]),
         st.dates(min_value=date(1, 1, 1), max_value=date(1899, 12, 31)).map(date.isoformat),
     )
-    email_invalido = st.one_of(
-        st.just("sin-arroba"),
-        st.text(alphabet="a", min_size=255, max_size=1000),
-    )
+    email_invalido = texto_amplio.filter(lambda texto: "@" not in texto or len(texto) > 254)
     content_type_invalido = st.one_of(
         st.sampled_from(
             [
@@ -590,8 +607,9 @@ class TestProp04RechazoSinMutacion:
             _assert_problem(response, estado, codigo, marcador)
             respuesta = response.json()
             for valor_invalido in _valores_invalidos(mutacion):
-                assert valor_invalido not in respuesta.values()
-                assert valor_invalido not in response.headers.values()
+                if str(valor_invalido):
+                    assert str(valor_invalido) not in response.text
+                    assert str(valor_invalido) not in response.headers.values()
             assert _cantidad_personas(app) == 1
 
 

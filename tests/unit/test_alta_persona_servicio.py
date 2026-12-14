@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
+from uuid import UUID
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -80,7 +81,9 @@ class TestAltaPersona:
 
         resultado = servicio.ejecutar(datos_alta_validos)
 
-        assert resultado.id is not None
+        identificador = UUID(str(resultado.id))
+        assert identificador.version == 4
+        assert str(identificador) == str(resultado.id)
         assert resultado.nombre == "Juan"
         assert resultado.apellido == "Pérez"
         assert resultado.tipo_documento == TipoDocumento.DNI

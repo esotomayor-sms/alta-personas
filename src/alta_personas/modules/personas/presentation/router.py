@@ -11,6 +11,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
+from pydantic import ValidationError
 
 from alta_personas.modules.personas.application.alta_persona import AltaPersona
 from alta_personas.modules.personas.application.dto import DatosAlta
@@ -173,7 +174,7 @@ async def alta_persona(
     # Validar con Pydantic
     try:
         entrada = EntradaAltaPersona.model_validate(datos_json)
-    except Exception:
+    except ValidationError:
         return crear_respuesta_error(
             status=422,
             code="ENTRADA_INVALIDA",
@@ -186,7 +187,7 @@ async def alta_persona(
     # La validación de formato ya la hace Pydantic en el schema
     try:
         fecha_nac = date.fromisoformat(entrada.fecha_nacimiento)
-    except Exception:
+    except ValueError:
         return crear_respuesta_error(
             status=422,
             code="ENTRADA_INVALIDA",
