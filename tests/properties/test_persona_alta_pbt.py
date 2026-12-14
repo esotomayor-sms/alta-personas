@@ -103,6 +103,22 @@ def _documento() -> st.SearchStrategy[tuple[str, str]]:
     )
 
 
+@st.composite
+def _documentos_prop02(st_draw: st.DrawFn) -> list[tuple[str, str]]:
+    """Incluye un número compartido por DNI y PASAPORTE en cada secuencia."""
+    numero_compartido = st_draw(_dni())
+    compartidos = [("DNI", numero_compartido), ("PASAPORTE", numero_compartido)]
+    adicionales = st_draw(
+        st.lists(
+            _documento().filter(lambda documento: documento not in compartidos),
+            min_size=0,
+            max_size=2,
+            unique=True,
+        )
+    )
+    return [*compartidos, *adicionales]
+
+
 def _email() -> st.SearchStrategy[str | None]:
     parte = st.text(
         alphabet="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.!#$%&'*+/=?^_`{|}~-",
@@ -250,7 +266,7 @@ class TestProp02UnicidadDocumento:
     @pytest.mark.req("FEAT-000:REQ-01.4")
     @given(
         hoy=_hoy(),
-        documentos=st.lists(_documento(), min_size=1, max_size=4, unique=True),
+        documentos=_documentos_prop02(),
         indices=st.lists(st.integers(min_value=0, max_value=3), min_size=1, max_size=20),
         nombres=st.lists(_texto_persona(), min_size=20, max_size=20),
         apellidos=st.lists(_texto_persona(), min_size=20, max_size=20),
@@ -463,18 +479,61 @@ def _mutaciones_invalidas() -> st.SearchStrategy[tuple[str, Any]]:
     )
 
 
-def _valores_invalidos(mutacion: tuple[str, Any]) -> tuple[Any, ...]:
-    """Valores inválidos que deben permanecer fuera de cuerpo y encabezados."""
+def _valores_invalidos(
+    mutacion: tuple[str, Any], solicitud: tuple[str, bytes, dict[str, str], bool]
+) -> tuple[Any, ...]:
+    """Extrae los valores inválidos exactos que realmente se enviaron."""
     familia, valor = mutacion
+    _, cuerpo, headers, _ = solicitud
+    if familia == "content_type":
+        return (headers["Content-Type"],)
+    if familia in {"no_json", "413_declarado", "413_falso", "413_sin_declarar"}:
+        return ()
+    enviado = json.loads(cuerpo)
     if familia == "tipo_equivocado":
-        return (valor[1],)
+        return (enviado[valor[0]],)
     if familia == "texto":
-        return (valor[1],)
-    if familia in {"tipo_documento", "fecha", "email", "content_type"}:
-        return (valor,)
+        return (enviado[valor[0]],)
+    if familia in {"tipo_documento", "fecha", "email"}:
+        campo = {
+            "tipo_documento": "tipo_documento",
+            "fecha": "fecha_nacimiento",
+            "email": "email",
+        }[familia]
+        return (enviado[campo],)
     if familia == "numero_documento":
-        return (valor[1],)
+        return (enviado["numero_documento"],)
+    if familia == "no_objeto":
+        return (enviado,)
     return ()
+
+
+def _valores_hoja(valor: Any) -> list[Any]:
+    if isinstance(valor, dict):
+        return [hoja for item in valor.values() for hoja in _valores_hoja(item)]
+    if isinstance(valor, list):
+        return [hoja for item in valor for hoja in _valores_hoja(item)]
+    return [valor]
+
+
+def _contiene_valor(valor: Any, contenido: Any) -> bool:
+    if type(contenido) is type(valor) and contenido == valor:
+        return True
+    if isinstance(contenido, dict):
+        return any(_contiene_valor(valor, item) for item in contenido.values())
+    if isinstance(contenido, list):
+        return any(_contiene_valor(valor, item) for item in contenido)
+    return False
+
+
+def _assert_no_refleja_valores(response: Any, valores: tuple[Any, ...]) -> None:
+    contenido = response.json()
+    for valor in valores:
+        assert not _contiene_valor(valor, contenido)
+        for hoja in _valores_hoja(valor):
+            assert not _contiene_valor(hoja, contenido)
+            if isinstance(hoja, str) and hoja:
+                assert all(hoja != encabezado for encabezado in response.headers.values())
 
 
 def _solicitud_invalida(
@@ -506,17 +565,17 @@ def _solicitud_invalida(
         payload[campo] = tipo
     elif familia == "texto":
         campo, texto = valor
-        payload[campo] = texto
+        payload[campo] = f"{marcador}\x00" if not texto.strip() else f"{texto}{marcador}"
     elif familia == "tipo_documento":
-        payload["tipo_documento"] = valor
+        payload["tipo_documento"] = f"{valor}{marcador}"
     elif familia == "numero_documento":
         tipo, numero = valor
         payload["tipo_documento"] = tipo
-        payload["numero_documento"] = numero
+        payload["numero_documento"] = f"{numero}{marcador}"
     elif familia == "fecha":
-        payload["fecha_nacimiento"] = valor
+        payload["fecha_nacimiento"] = f"{valor}{marcador}"
     elif familia == "email":
-        payload["email"] = valor
+        payload["email"] = f"{valor}{marcador}"
     elif familia == "claves_duplicadas":
         return (
             url,
@@ -587,6 +646,7 @@ class TestProp04RechazoSinMutacion:
     @pytest.mark.req("FEAT-000:REQ-01.6")
     @pytest.mark.req("FEAT-000:REQ-01.7")
     @given(marcador=_marcador(), mutacion=_mutaciones_invalidas())
+    @example(marcador="MRK-REFLEXION-CERO", mutacion=("tipo_equivocado", ("nombre", 0)))
     @pytest.mark.asyncio
     async def test_familias_invalidas_no_mutan_ni_reflejan(
         self, marcador: str, mutacion: tuple[str, Any]
@@ -605,11 +665,7 @@ class TestProp04RechazoSinMutacion:
             await self._sembrar(client, marcador)
             response = await _enviar_solicitud(client, solicitud)
             _assert_problem(response, estado, codigo, marcador)
-            respuesta = response.json()
-            for valor_invalido in _valores_invalidos(mutacion):
-                if str(valor_invalido):
-                    assert str(valor_invalido) not in response.text
-                    assert str(valor_invalido) not in response.headers.values()
+            _assert_no_refleja_valores(response, _valores_invalidos(mutacion, solicitud))
             assert _cantidad_personas(app) == 1
 
 

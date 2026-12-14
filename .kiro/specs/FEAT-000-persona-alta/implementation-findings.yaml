@@ -763,3 +763,51 @@ findings:
   recorded_at: '2026-12-13T02:15:50+00:00'
   closure_criterion: El procedimiento checksum-pinned de Gitleaks termina con código 0.
   closure_commands: checksum-pinned Gitleaks git --redact --no-banner --verbose .
+- id: GATE2-ATTEMPT3-PROP-02
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-003-6bda9e3886a46ceaa85a182cdd49392866984be0/validation-report.json#findings[GK-PROP-001,AGY-QUAL-002]
+  affected_requirement: PROP-02 / REQ-01.3, REQ-01.4
+  disposition: REMEDIADO_LOCALMENTE
+  decision: La estrategia genera nacimientos válidos relativos a hoy y cada pool incluye el mismo número para DNI y PASAPORTE, además de secuencias con repetidos.
+  risk: Requiere una nueva evaluación Gate 2 independiente para cerrar el hallazgo histórico.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 4, solo con autorización explícita
+  recorded_at: '2026-12-14T00:00:00Z'
+  closure_criterion: Suite de calidad local y una evaluación Gate 2 independiente aprobadas.
+- id: GATE2-ATTEMPT3-PROP-04
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-003-6bda9e3886a46ceaa85a182cdd49392866984be0/validation-report.json#findings[GK-PROP-002,AGY-QUAL-001]
+  affected_requirement: PROP-04 / REQ-01.5, REQ-01.6, REQ-01.7
+  disposition: REMEDIADO_LOCALMENTE
+  decision: Las estrategias conservan entrada Unicode amplia; los valores enviados se extraen del JSON real y se comparan por tipo y valor contra cuerpo y encabezados de la respuesta.
+  risk: Requiere una nueva evaluación Gate 2 independiente para cerrar el hallazgo histórico.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 4, solo con autorización explícita
+  recorded_at: '2026-12-14T00:00:00Z'
+  closure_criterion: Suite de calidad local y una evaluación Gate 2 independiente aprobadas.
+- id: GATE2-ATTEMPT3-UUID-V4
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-003-6bda9e3886a46ceaa85a182cdd49392866984be0/validation-report.json#findings[AGY-QUAL-003]
+  affected_requirement: REQ-01.1
+  disposition: REMEDIADO_LOCALMENTE
+  decision: La prueba unitaria conserva la comprobación de parseo, versión 4 y forma canónica del UUID devuelto.
+  risk: Requiere una nueva evaluación Gate 2 independiente para cerrar el hallazgo histórico.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 4, solo con autorización explícita
+  recorded_at: '2026-12-14T00:00:00Z'
+  closure_criterion: Suite de calidad local y una evaluación Gate 2 independiente aprobadas.
+- id: GATE2-ATTEMPT3-ROUTER-EXCEPTIONS
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-003-6bda9e3886a46ceaa85a182cdd49392866984be0/validation-report.json#findings[AGY-QUAL-004]
+  affected_requirement: REQ-01.5, REQ-01.11
+  disposition: REMEDIADO_LOCALMENTE
+  decision: El router captura solo ValidationError y ValueError en validación y conversión; las inyecciones de errores inesperados en ambos caminos prueban el handler 500 seguro.
+  risk: Requiere una nueva evaluación Gate 2 independiente para cerrar el hallazgo histórico.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 4, solo con autorización explícita
+  recorded_at: '2026-12-14T00:00:00Z'
+  closure_criterion: Suite de calidad local y una evaluación Gate 2 independiente aprobadas.

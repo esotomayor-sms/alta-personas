@@ -942,3 +942,38 @@ def test_error_inesperado_en_validacion_responde_500_seguro(
     assert response.json()["code"] == "ERROR_INTERNO"
     assert "fallo-interno-marcado" not in response.text
     assert "NombreMarcado500" not in response.text
+
+
+@pytest.mark.req("FEAT-000:REQ-01.5")
+def test_error_inesperado_en_conversion_fecha_responde_500_seguro(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Una excepción ajena a ValueError en la conversión llega al handler 500 seguro."""
+    from alta_personas.modules.personas.presentation import router
+
+    settings = Settings(database_url=__import__("pydantic").SecretStr("sqlite://"))
+    app = crear_app(settings, ClockFijo(date(2024, 1, 15)))
+
+    class FechaConFallo:
+        @staticmethod
+        def fromisoformat(_: str) -> date:
+            raise RuntimeError("fallo-fecha-interno-marcado")
+
+    monkeypatch.setattr(router, "date", FechaConFallo)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        response = client.post(
+            "/personas",
+            json={
+                "nombre": "NombreMarcadoFecha500",
+                "apellido": "Apellido",
+                "tipo_documento": "DNI",
+                "numero_documento": "12345678",
+                "fecha_nacimiento": "1990-01-01",
+            },
+            headers={"Content-Type": "application/json"},
+        )
+
+    assert response.status_code == 500
+    assert response.json()["code"] == "ERROR_INTERNO"
+    assert "fallo-fecha-interno-marcado" not in response.text
+    assert "NombreMarcadoFecha500" not in response.text

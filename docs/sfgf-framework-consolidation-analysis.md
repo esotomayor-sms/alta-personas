@@ -106,6 +106,21 @@ estos casos cierra por sí solo hallazgos diferidos con dueño y destino.
 Esta separación impide que el constructor se apruebe a sí mismo. También impide usar esta
 consolidación, una receta local o un informe interno como sustituto de un resultado independiente.
 
+### Incidente Gate 2 intento 003: falsos positivos del framework
+
+El intento 003, conservado en `gate2-history/attempt-003-6bda9e3886a46ceaa85a182cdd49392866984be0/`,
+expuso dos falsos positivos ajenos al producto. El verificador de referencias contaba un rango cuyo
+final inmediato era una línea posterior al EOF aunque la referencia correspondía al contenido real.
+El clean-room completo tampoco llevaba `scripts/sfgf` versionado, por lo que el manifiesto y la
+selección de pruebas podían informar falsamente que faltaban esas herramientas.
+
+La corrección se mantiene en el Gatekeeper: normaliza solamente un final exactamente `EOF + 1`,
+pero rechaza inicios fuera de rango, finales posteriores, rangos invertidos, rutas inexistentes y
+no-archivos. El allowlist añade `scripts/sfgf` solo al clean-room completo; `include_code=False` y
+todos los controles de denegación permanecen iguales. Esta corrección no cierra, oculta ni
+reclasifica los hallazgos reales del intento 003 y no relaja controles de existencia de archivos,
+AST de tests ni aislamiento del clean-room.
+
 ## Alcance de plataforma y documentación
 
 Los controles implementados son de repositorio: YAML de receta, helpers de archivo, validación
