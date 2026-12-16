@@ -39,6 +39,27 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           uv run python -m scripts.sfgf.gate_scope --head-ref "$HEAD_REF" --base "origin/$BASE_REF" >> "$GITHUB_OUTPUT"
+      # Freno de incidentes de infraestructura. Un incidente no cuenta un intento, así que nada limita
+      # los re-runs: con el proveedor caído cada uno gasta cuota. Antes de llamar al modelo se cuentan
+      # los incidentes seguidos de este commit en los artefactos `gate-report-intento-N`; al llegar a
+      # GATEKEEPER_MAX_INCIDENTES (3 por defecto; 0 lo desactiva) el job se detiene. Para seguir:
+      # un commit nuevo o subir la variable. Si GitHub no responde, avisa y el Gate 2 corre igual.
+      - name: Contar incidentes de infraestructura seguidos
+        id: freno
+        if: steps.feature.outputs.feature != '' && steps.feature.outputs.resultado_registrado != 'true'
+        env:
+          FEATURE: ${{ steps.feature.outputs.feature }}
+          MAX_INCIDENTES: ${{ vars.GATEKEEPER_MAX_INCIDENTES }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          uv run python -m scripts.sfgf.frenar_incidentes --feature "$FEATURE" \
+            ${MAX_INCIDENTES:+--maximo "$MAX_INCIDENTES"} >> "$GITHUB_OUTPUT"
+      - name: Detener el Gate 2 por incidentes seguidos
+        if: steps.freno.outputs.frenado == 'true'
+        run: |
+          echo "Gate 2 detenido: este commit acumula incidentes de infraestructura seguidos. No se llamó al modelo. Hacé un commit nuevo o subí la variable GATEKEEPER_MAX_INCIDENTES." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
       # `resultado_registrado=true`: HEAD solo suma archivos de resultado a un commit cuyo Gate 2
       # ya se registró (registrar_gate2). No se vuelve a llamar al modelo: se verifica el registro.
       - name: Checkout del Gatekeeper (versión fijada)
@@ -76,11 +97,25 @@ jobs:
       # El resultado no se persiste desde acá (el runner es efímero): queda como artefacto y
       # `registrar_gate2` lo lleva al repositorio. Una sola ruta, para que los archivos queden en
       # la raíz del artefacto, donde los buscan `registrar_gate2` y `verificar_gate2`.
+      # `gate-report` es el reporte VIGENTE de la corrida, el que lee `registrar_gate2`. Lleva
+      # `overwrite: true` porque en upload-artifact@v4 un artefacto es inmutable por nombre y corrida:
+      # sin eso, el re-run de un job (típico tras un incidente de infraestructura del Gatekeeper) no
+      # podría publicar su reporte nuevo (409 Conflict). Pero reemplazar borra el intento anterior:
+      # por eso cada intento sube además `gate-report-intento-N`, con nombre único y sin overwrite,
+      # que conserva la trazabilidad de los incidentes. Nada lee esas copias; son evidencia.
       - name: Publicar reporte como artefacto
-        if: always() && steps.feature.outputs.resultado_registrado != 'true'
+        if: always() && steps.feature.outputs.resultado_registrado != 'true' && steps.freno.outputs.frenado != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: gate-report
+          path: gate-out
+          if-no-files-found: ignore
+          overwrite: true
+      - name: Conservar el reporte de este intento
+        if: always() && steps.feature.outputs.resultado_registrado != 'true' && steps.freno.outputs.frenado != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-report-intento-${{ github.run_attempt }}
           path: gate-out
           if-no-files-found: ignore
       - name: Verificar el resultado registrado

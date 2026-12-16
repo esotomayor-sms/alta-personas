@@ -3,8 +3,16 @@
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 
 from .helpers import repo_root, write_yaml
+
+
+def _crear_registro_de_findings(spec: Path, feature: str, slug: str) -> None:
+    plantilla = repo_root() / ".kiro" / "spec-templates" / "implementation-findings.template.yaml"
+    contenido = plantilla.read_text(encoding="utf-8")
+    contenido = contenido.replace("FEAT-XXX", feature).replace("slug", slug)
+    (spec / "implementation-findings.yaml").write_text(contenido, encoding="utf-8")
 
 
 def main() -> int:
@@ -57,10 +65,12 @@ def main() -> int:
             },
             "gate_3_client_uat": {
                 "accepted": False,
-                "accepted_by": "",
                 "accepted_at": None,
+                "receipt_ref": "",
+                "receipt_sha256": "",
                 "merged_pr_url": "",
             },
+            "gate_3_client_uat_history": [],
         },
         "telemetry": {
             "worktree_branch": f"feat/{args.feature}-{args.slug}",
@@ -72,6 +82,7 @@ def main() -> int:
         },
     }
     write_yaml(spec / "feature-meta.yaml", meta)
+    _crear_registro_de_findings(spec, args.feature, args.slug)
     for name in ("requirements.md", "design.md", "tasks.md"):
         (spec / name).write_text(
             f"# {name} — {args.feature}: {args.title}\n\n(Pendiente de redactar)\n",
