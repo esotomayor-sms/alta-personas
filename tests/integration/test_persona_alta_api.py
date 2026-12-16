@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from alta_personas.app import crear_app
+from alta_personas.modules.personas.infrastructure.tabla_personas import personas
 from alta_personas.shared.db import metadata
 from alta_personas.shared.settings import Settings
 
@@ -644,8 +645,12 @@ class TestAppFactory:
                 },
                 headers={"Content-Type": "application/json"},
             )
-            # Si las tablas no existen, sería 500, no 201
-            assert response.status_code in [201, 422]  # 422 si ya existe
+            # BD nueva y entrada válida: sin tablas sería 500; cualquier otro status es un fallo
+            assert response.status_code == 201
+            with app.state.sessionmaker() as session:
+                filas = session.execute(select(personas)).mappings().all()
+            assert len(filas) == 1
+            assert filas[0]["numero_documento"] == "12345678"
 
 
 class TestLogsSinDatos:

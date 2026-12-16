@@ -27,19 +27,18 @@ updated_by: "wf-coder"
 <!-- sfgf:generated:start -->
 - **Estado**: `AGENT_BUILDING`
 - **Tareas**: 0/9 tareas
-- **Último commit**: `c44bb27`
+- **Último commit**: `8978e46`
 - **Tests**: sin ejecución reciente
-- **Gate 2**: intento 1 — `REJECTED`
-- **Actualizado**: 2026-12-13T03:39:25+00:00
+- **Gate 2**: intento 4 — `REJECTED`
+- **Actualizado**: 2026-12-16T18:20:06+00:00
 <!-- sfgf:generated:end -->
 
 
 
 
+
 ## 2. Próximo paso
-
-Validaciones locales de remediación y handoff completadas. El push autorizado de esta rama inicia únicamente el intento 2 de Gate 2 en CI; no registrar un resultado hasta disponer del artefacto de CI ni ejecutar Gate 2 o Gate 3 localmente.
-
+Intento 4 registrado (`REJECTED`, extensión finita a 5 intentos) y remediado en una vuelta: 13 HIGH de los grupos A y B corregidos solo en `tests/`, 4 del grupo C cubiertos por el Gatekeeper 0.4.7+ y 7 MEDIUM/LOW diferidos (`GATE2-ATTEMPT4-*`). Falta la autorización del responsable para el único push, que inicia el intento 5 (el último: un `REJECTED` deja la Feature en `BLOCKED`).
 ## 3. Decisiones tomadas
 > Decisiones de implementación no explícitas en `design.md`. Se pasan a `design.md` al cerrar la Feature.
 
@@ -85,6 +84,7 @@ Validaciones locales de remediación y handoff completadas. El push autorizado d
 ## 7. Bitácora (últimas 10 entradas)
 | Fecha y hora (UTC) | Wave | Autor | Entrada |
 | :---: | :---: | :--- | :--- |
+| 2026-12-16T18:30:00Z | Remediación Gate 2 | Kiro | Registrado el intento 4 con `--max-attempts 5`, cherry-pick del mapa de impacto (grupo D) y corregidos en una vuelta los 13 HIGH: estrategias PBT de PROP-01, 02, 04 y 05 al dominio de design.md §4 y aserciones exactas en los tests de 500, lifespan, 404 y reversión (verificadas con mutantes). Sin cambios en `src/` ni en el contrato. 147 tests, 95,37 % con perfil gate; handoff, freeze, metas, mapa, lint_spec y lint_tests en verde. |
 | 2026-12-13T03:39:12Z | Handoff Gate 2 | Kiro | Aprobada la revisión semántica. Pasaron ambas matrices FEAT-001/FEAT-002, controles de gobernanza y seguridad, Gitleaks con checksum, `check_freeze` y `validar_handoff_gate2`. La rama queda preparada para el push autorizado que inicia solo el intento 2 de CI; sin resultado Gate 2/Gate 3 local. |
 | 2026-12-13T00:05:00Z | FEAT-002 | Kiro | Reconstruida la evidencia PBT PROP-01 a PROP-05 sobre `crear_app` real, registrados los hallazgos formales críticos/altos y añadida la supresión Gitleaks por fingerprint exacto del falso positivo archivado. Verificaciones locales completas aprobadas; variable no secreta configurada y título del PR corregido. Sin push ni Gate 2/Gate 3 local. |
 | 2026-12-12T16:15:00Z | Corrección | Kiro | Corregidos findings adicionales de revisión interna (CR-04 a CR-16): UTF-16/UTF-32 rejection, log en 500, LogRecord inspection, JSON no objeto, claves duplicadas, 404/405 sin reflejar datos, postcondiciones unitarias. 93 tests, 92% cobertura. |

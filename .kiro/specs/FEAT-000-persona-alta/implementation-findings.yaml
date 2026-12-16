@@ -823,3 +823,455 @@ findings:
   destination: Gate 2 intento 4, solo con autorización explícita
   recorded_at: '2026-12-14T00:00:00Z'
   closure_criterion: La suite de calidad local y una evaluación Gate 2 independiente autorizada deben aprobar; este registro no cierra Gate 2.
+- id: GATE2-ATTEMPT4-GK-TRACE-001
+  origin: gate2
+  severity: CRITICAL
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[GK-TRACE-001]
+  affected_requirement: REQ-01.13
+  disposition: CORREGIDO
+  decision: Corregido en el Gatekeeper 0.4.7 (clean-room con el mapa de impacto); el repositorio usa GATEKEEPER_VERSION=0.4.8.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Ninguno en el producto: docs/uvicorn-command.md ya existía y design.md §2 lo lista.'
+  risk: Se confirma recién con el próximo Gate 2.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El intento siguiente no reporta docs/uvicorn-command.md ausente.
+  closure_evidence: 'sfgf-gatekeeper check-cleanroom (0.4.8) sobre la rama: tests en el clean-room PASS'
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-GK-PROP-001
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[GK-PROP-001]
+  affected_requirement: PROP-01
+  disposition: CORREGIDO
+  decision: 'Derivado: PROP-01 deja de ser WEAK con GATE2-ATTEMPT4-AGY-FUNC-003 y GATE2-ATTEMPT4-AGY-QUAL-006.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/properties/test_persona_alta_pbt.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-GK-PROP-002
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[GK-PROP-002]
+  affected_requirement: PROP-02
+  disposition: CORREGIDO
+  decision: 'Derivado: PROP-02 deja de ser WEAK con el pool de 1 a 4 Documentos, el Hoy instantáneo y las estrategias de PROP-01
+    (GATE2-ATTEMPT4-AGY-QUAL-006).'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/properties/test_persona_alta_pbt.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-GK-PROP-003
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[GK-PROP-003]
+  affected_requirement: PROP-04
+  disposition: CORREGIDO
+  decision: 'Derivado: PROP-04 deja de ser WEAK con GATE2-ATTEMPT4-AGY-FUNC-002 y GATE2-ATTEMPT4-AGY-QUAL-005.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/properties/test_persona_alta_pbt.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-GK-PROP-004
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[GK-PROP-004]
+  affected_requirement: PROP-05
+  disposition: CORREGIDO
+  decision: 'Derivado: PROP-05 deja de ser WEAK con GATE2-ATTEMPT4-AGY-QUAL-007.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/properties/test_persona_alta_pbt.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-FUNC-001
+  origin: gate2
+  severity: CRITICAL
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-FUNC-001]
+  affected_requirement: REQ-01.13
+  disposition: CORREGIDO
+  decision: Corregido en el Gatekeeper 0.4.7 (clean-room con el mapa de impacto); el repositorio usa GATEKEEPER_VERSION=0.4.8.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Ninguno en el producto: docs/uvicorn-command.md ya existía y design.md §2 lo lista.'
+  risk: Se confirma recién con el próximo Gate 2.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El intento siguiente no reporta docs/uvicorn-command.md ausente.
+  closure_evidence: 'sfgf-gatekeeper check-cleanroom (0.4.8) sobre la rama: tests en el clean-room PASS'
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-FUNC-002
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-FUNC-002]
+  affected_requirement: PROP-04
+  disposition: CORREGIDO
+  decision: 'PROP-04 envía el valor inválido exacto, sin sufijo de marcador (el marcador queda en X-Marcador, en los campos
+    no mutados, en la clave extra, en la query o en el cuerpo crudo). Familias ampliadas: vacío, blancos Unicode, 101-1000
+    code points, un carácter Cc/Cf/Cs/Co/Cn en cualquier posición; tipo_documento st.text filtrado; numero_documento st.text
+    filtrado con re.fullmatch del formato de su tipo más casi válidos (cero inicial, minúsculas, dígitos no ASCII, salto de
+    línea); fecha st.text filtrada por el predicado de §1.1 más imposibles, previas a 1900 y con salto de línea; email st.text
+    filtrado por not re.fullmatch más 255-1000 code points con forma válida; Content-Type st.text ASCII filtrado por el media
+    type, mayúsculas, parámetros inválidos y más de 256 bytes; @example dni y 12345678\n.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/properties/test_persona_alta_pbt.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-FUNC-003
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-FUNC-003]
+  affected_requirement: PROP-01
+  disposition: CORREGIDO
+  decision: PROP-01 genera nombre y apellido con st.text de 1 a 100 code points sobre exclude_categories=("C",) filtrando
+    los solo blancos (admite blancos iniciales y finales); email con partes Unicode sin @ ni blancos de 1 a 126 code points
+    y una rama de borde de 254; @example con " Juan" y un email de 254 code points.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/properties/test_persona_alta_pbt.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-FUNC-004
+  origin: gate2
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-FUNC-004]
+  affected_requirement: REQ-01.5
+  disposition: DIFERIDO
+  decision: 'Diferido: fuera del alcance de la remediación del intento 4.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: Sin cambio en esta vuelta; el comportamiento observado se mantiene.
+  risk: 'Severidad MEDIUM: no bloquea el veredicto por sí sola, pero puede reaparecer en el Gate 2 intento 5.'
+  owner: Responsable de la Feature FEAT-000
+  destination: Feature posterior o Change Request, según decida el responsable del ciclo
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: Un test que reproduzca AGY-FUNC-004 pasa tras la corrección y el Gate 2 siguiente no lo reporta.
+- id: GATE2-ATTEMPT4-AGY-FUNC-005
+  origin: gate2
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-FUNC-005]
+  affected_requirement: REQ-01.5
+  disposition: DIFERIDO
+  decision: 'Diferido: fuera del alcance de la remediación del intento 4.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: Sin cambio en esta vuelta; el comportamiento observado se mantiene.
+  risk: 'Severidad MEDIUM: no bloquea el veredicto por sí sola, pero puede reaparecer en el Gate 2 intento 5.'
+  owner: Responsable de la Feature FEAT-000
+  destination: Feature posterior o Change Request, según decida el responsable del ciclo
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: Un test que reproduzca AGY-FUNC-005 pasa tras la corrección y el Gate 2 siguiente no lo reporta.
+- id: GATE2-ATTEMPT4-AGY-FUNC-006
+  origin: gate2
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-FUNC-006]
+  affected_requirement: REQ-01.5
+  disposition: DIFERIDO
+  decision: 'Diferido: fuera del alcance de la remediación del intento 4.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: Sin cambio en esta vuelta; el comportamiento observado se mantiene.
+  risk: 'Severidad LOW: no bloquea el veredicto por sí sola, pero puede reaparecer en el Gate 2 intento 5.'
+  owner: Responsable de la Feature FEAT-000
+  destination: Feature posterior o Change Request, según decida el responsable del ciclo
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: Un test que reproduzca AGY-FUNC-006 pasa tras la corrección y el Gate 2 siguiente no lo reporta.
+- id: GATE2-ATTEMPT4-AGY-QUAL-001
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-001]
+  affected_requirement: REQ-01.11
+  disposition: CORREGIDO
+  decision: test_500_emite_log_con_correlation_id fuerza la falla de RepositorioPersonasSQL.agregar, exige 500 ERROR_INTERNO,
+    el registro "Petición procesada" con status 500 y el registro "Error interno" con el mismo correlation_id del encabezado,
+    sin el mensaje de la excepción.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/integration/test_cr_findings.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-QUAL-002
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-002]
+  affected_requirement: testing-tdd.md §3.4
+  disposition: CORREGIDO
+  decision: test_crear_app_lifespan_crea_tablas exige exactamente 201 en la BD nueva y verifica la fila guardada.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/integration/test_persona_alta_api.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-QUAL-003
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-003]
+  affected_requirement: testing-tdd.md §3.4
+  disposition: CORREGIDO
+  decision: test_404_no_refleja_query_ni_headers exige exactamente 404 con RECURSO_NO_ENCONTRADO en ProblemDetails y revisa
+    también los encabezados.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/integration/test_cr_findings.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-QUAL-004
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-004]
+  affected_requirement: testing-tdd.md §3.2
+  disposition: CORREGIDO
+  decision: test_alta_persona_error_revierte verifica que revertir se llamó una vez y que la sesión no tiene filas después
+    de la falla de confirmar.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/unit/test_alta_persona_servicio.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-QUAL-005
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-005]
+  affected_requirement: PROP-04
+  disposition: CORREGIDO
+  decision: 'Igual que GATE2-ATTEMPT4-AGY-FUNC-002: PROP-04 envía "" y solo blancos tal cual, no concatena el marcador a tipo_documento,
+    numero_documento, fecha_nacimiento ni email, no_objeto lleva el marcador en listas y strings, y declara los @example de
+    design.md §4.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/properties/test_persona_alta_pbt.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-QUAL-006
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-006]
+  affected_requirement: PROP-01
+  disposition: CORREGIDO
+  decision: 'Además de GATE2-ATTEMPT4-AGY-FUNC-003: el pool de PROP-02 tiene de 1 a 4 Documentos (con 2 o más incluye el mismo
+    número con DNI y PASAPORTE) y ClockFijo devuelve un instante UTC generado entre 1950-01-01 y 2100-12-31 con cualquier
+    hora.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/properties/test_persona_alta_pbt.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-QUAL-007
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-007]
+  affected_requirement: PROP-05
+  disposition: CORREGIDO
+  decision: PROP-05 genera la Alta válida con las estrategias de PROP-01 (marcador insertado en nombre, apellido y parte local
+    del email), fecha_nacimiento adulta relativa a Hoy, el menor con la estrategia de PROP-03 filtrada a los casos 422, el
+    Documento del menor generado y la inválida con las mutaciones de PROP-04 sobre la misma Alta.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/properties/test_persona_alta_pbt.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-QUAL-008
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-008]
+  affected_requirement: REQ-01.13
+  disposition: CORREGIDO
+  decision: Corregido en el Gatekeeper 0.4.7 (clean-room con el mapa de impacto); el repositorio usa GATEKEEPER_VERSION=0.4.8.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Ninguno en el producto: docs/uvicorn-command.md ya existía y design.md §2 lo lista.'
+  risk: Se confirma recién con el próximo Gate 2.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El intento siguiente no reporta docs/uvicorn-command.md ausente.
+  closure_evidence: 'sfgf-gatekeeper check-cleanroom (0.4.8) sobre la rama: tests en el clean-room PASS'
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-QUAL-009
+  origin: gate2
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-009]
+  affected_requirement: design.md §3.2
+  disposition: DIFERIDO
+  decision: 'Diferido: fuera del alcance de la remediación del intento 4.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: Sin cambio en esta vuelta; el comportamiento observado se mantiene.
+  risk: 'Severidad LOW: no bloquea el veredicto por sí sola, pero puede reaparecer en el Gate 2 intento 5.'
+  owner: Responsable de la Feature FEAT-000
+  destination: Feature posterior o Change Request, según decida el responsable del ciclo
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: Un test que reproduzca AGY-QUAL-009 pasa tras la corrección y el Gate 2 siguiente no lo reporta.
+- id: GATE2-ATTEMPT4-AGY-QUAL-010
+  origin: gate2
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-010]
+  affected_requirement: design.md §3.2
+  disposition: DIFERIDO
+  decision: 'Diferido: fuera del alcance de la remediación del intento 4.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: Sin cambio en esta vuelta; el comportamiento observado se mantiene.
+  risk: 'Severidad LOW: no bloquea el veredicto por sí sola, pero puede reaparecer en el Gate 2 intento 5.'
+  owner: Responsable de la Feature FEAT-000
+  destination: Feature posterior o Change Request, según decida el responsable del ciclo
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: Un test que reproduzca AGY-QUAL-010 pasa tras la corrección y el Gate 2 siguiente no lo reporta.
+- id: GATE2-ATTEMPT4-AGY-QUAL-011
+  origin: gate2
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-011]
+  affected_requirement: security-policies.md §3.1
+  disposition: DIFERIDO
+  decision: 'Diferido: fuera del alcance de la remediación del intento 4.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: Sin cambio en esta vuelta; el comportamiento observado se mantiene.
+  risk: 'Severidad LOW: no bloquea el veredicto por sí sola, pero puede reaparecer en el Gate 2 intento 5.'
+  owner: Responsable de la Feature FEAT-000
+  destination: Feature posterior o Change Request, según decida el responsable del ciclo
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: Un test que reproduzca AGY-QUAL-011 pasa tras la corrección y el Gate 2 siguiente no lo reporta.
+- id: GATE2-ATTEMPT4-AGY-SEC-001
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-SEC-001]
+  affected_requirement: security-policies.md#3-defectos-recurrentes
+  disposition: CORREGIDO
+  decision: Corregido en el Gatekeeper 0.4.7 (clean-room con el mapa de impacto); el repositorio usa GATEKEEPER_VERSION=0.4.8.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Ninguno en el producto: docs/uvicorn-command.md ya existía y design.md §2 lo lista.'
+  risk: Se confirma recién con el próximo Gate 2.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El intento siguiente no reporta docs/uvicorn-command.md ausente.
+  closure_evidence: 'sfgf-gatekeeper check-cleanroom (0.4.8) sobre la rama: tests en el clean-room PASS'
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-SEC-002
+  origin: gate2
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-SEC-002]
+  affected_requirement: security-policies.md#2-controles-obligatorios-en-código
+  disposition: DIFERIDO
+  decision: 'Diferido: fuera del alcance de la remediación del intento 4.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: Sin cambio en esta vuelta; el comportamiento observado se mantiene.
+  risk: 'Severidad MEDIUM: no bloquea el veredicto por sí sola, pero puede reaparecer en el Gate 2 intento 5.'
+  owner: Responsable de la Feature FEAT-000
+  destination: Feature posterior o Change Request, según decida el responsable del ciclo
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: Un test que reproduzca AGY-SEC-002 pasa tras la corrección y el Gate 2 siguiente no lo reporta.

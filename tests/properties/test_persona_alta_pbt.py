@@ -5,16 +5,18 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from hypothesis import example, given
+from hypothesis import assume, example, given
 from hypothesis import strategies as st
 from pydantic import SecretStr
 from sqlalchemy import func, select
@@ -26,17 +28,20 @@ from alta_personas.shared.settings import Settings
 
 
 class ClockFijo:
-    """Reloj UTC inyectable para cada ejemplo."""
+    """Reloj UTC inyectable para cada ejemplo: devuelve el instante recibido."""
 
-    def __init__(self, hoy: date) -> None:
-        self._hoy = hoy
+    def __init__(self, instante: datetime | date) -> None:
+        if isinstance(instante, datetime):
+            self._instante = instante
+        else:
+            self._instante = datetime.combine(instante, time.min, tzinfo=UTC)
 
     def now(self) -> datetime:
-        return datetime.combine(self._hoy, datetime.min.time(), tzinfo=UTC)
+        return self._instante
 
 
 @asynccontextmanager
-async def _cliente(hoy: date) -> AsyncIterator[tuple[AsyncClient, FastAPI]]:
+async def _cliente(hoy: datetime | date) -> AsyncIterator[tuple[AsyncClient, FastAPI]]:
     """Construye crear_app real y administra el esquema del transporte ASGI."""
     app = crear_app(Settings(database_url=SecretStr("sqlite://")), ClockFijo(hoy))
     engine = app.state.engine
@@ -79,10 +84,20 @@ def _maximo_nacimiento_adulto(hoy: date) -> date:
         return date(year, 2, 28)
 
 
+# Blancos según str.isspace(), en todo Unicode (requirements.md §1.1).
+_BLANCOS = "".join(c for c in map(chr, range(sys.maxunicode + 1)) if c.isspace())
+_RE_DNI = re.compile(r"[1-9][0-9]{6,7}")
+_RE_PASAPORTE = re.compile(r"[A-Z0-9]{6,9}")
+_RE_FECHA = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+_RE_EMAIL = re.compile(r"\A[^@\s]+@[^@\s]+\Z")
+_MAX_CUERPO = 8192
+
+
 def _texto_persona() -> st.SearchStrategy[str]:
-    primero = st.characters(exclude_categories=("C", "Z"))
-    resto = st.text(alphabet=st.characters(exclude_categories=("C",)), min_size=0, max_size=99)
-    return st.builds(lambda inicio, cola: inicio + cola, primero, resto)
+    """PROP-01: st.text de 1 a 100 code points sin C*, filtrando los solo blancos."""
+    return st.text(
+        alphabet=st.characters(exclude_categories=("C",)), min_size=1, max_size=100
+    ).filter(lambda texto: not texto.isspace())
 
 
 def _dni() -> st.SearchStrategy[str]:
@@ -105,53 +120,117 @@ def _documento() -> st.SearchStrategy[tuple[str, str]]:
 
 @st.composite
 def _documentos_prop02(st_draw: st.DrawFn) -> list[tuple[str, str]]:
-    """Incluye un número compartido por DNI y PASAPORTE en cada secuencia."""
+    """Pool de 1 a 4 Documentos; con 2 o más incluye un número compartido por DNI y PASAPORTE."""
+    tamano = st_draw(st.integers(min_value=1, max_value=4), label="tamano-pool")
+    if tamano == 1:
+        return [st_draw(_documento())]
     numero_compartido = st_draw(_dni())
     compartidos = [("DNI", numero_compartido), ("PASAPORTE", numero_compartido)]
     adicionales = st_draw(
         st.lists(
             _documento().filter(lambda documento: documento not in compartidos),
-            min_size=0,
-            max_size=2,
+            min_size=tamano - 2,
+            max_size=tamano - 2,
             unique=True,
         )
     )
     return [*compartidos, *adicionales]
 
 
+def _caracter_email() -> st.SearchStrategy[str]:
+    """Cualquier code point codificable en UTF-8 que no sea `@` ni blanco (`\\s`)."""
+    return st.characters(exclude_categories=("Cs",), exclude_characters="@" + _BLANCOS)
+
+
+def _parte_email(min_size: int, max_size: int) -> st.SearchStrategy[str]:
+    return st.text(alphabet=_caracter_email(), min_size=min_size, max_size=max_size)
+
+
+def _email_valido() -> st.SearchStrategy[str]:
+    """Email constructivo: partes de 1 a 126 code points y total de 3 a 254.
+
+    Con partes de hasta 126 el total máximo es 253; la segunda rama genera el borde de 254
+    code points que design.md §4 incluye en el rango total (una parte de 127).
+    """
+    partes = st.builds(
+        lambda local, dominio: f"{local}@{dominio}", _parte_email(1, 126), _parte_email(1, 126)
+    )
+    borde_254 = st.one_of(
+        st.builds(
+            lambda local, dominio: f"{local}@{dominio}",
+            _parte_email(127, 127),
+            _parte_email(126, 126),
+        ),
+        st.builds(
+            lambda local, dominio: f"{local}@{dominio}",
+            _parte_email(126, 126),
+            _parte_email(127, 127),
+        ),
+    )
+    return st.one_of(partes, borde_254)
+
+
 def _email() -> st.SearchStrategy[str | None]:
-    parte = st.text(
-        alphabet="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.!#$%&'*+/=?^_`{|}~-",
-        min_size=1,
-        max_size=126,
-    )
-    return st.one_of(
-        st.none(), st.builds(lambda local, dominio: f"{local}@{dominio}", parte, parte)
-    )
+    return st.one_of(st.none(), _email_valido())
 
 
-def _hoy() -> st.SearchStrategy[date]:
-    return st.dates(min_value=date(1950, 1, 1), max_value=date(2100, 12, 31))
+def _hoy() -> st.SearchStrategy[datetime]:
+    """Hoy: instante UTC entre 1950-01-01 y 2100-12-31, sin proyección a otra zona."""
+    return st.datetimes(
+        min_value=datetime(1950, 1, 1),
+        max_value=datetime(2100, 12, 31, 23, 59, 59, 999_999),
+        timezones=st.just(UTC),
+    )
 
 
 def _marcador() -> st.SearchStrategy[str]:
-    return st.uuids().map(lambda valor: f"MRK{valor.hex}")
+    """M = "MRK" + token_hex(8), generado por Hypothesis para que sea reproducible."""
+    return st.binary(min_size=8, max_size=8).map(lambda valor: f"MRK{valor.hex()}")
 
 
 @st.composite
-def _caso_frontera_mayoria(st_draw: st.DrawFn) -> tuple[date, date]:
+def _caso_frontera_mayoria(st_draw: st.DrawFn) -> tuple[datetime, date]:
     """Fecha uniforme cerca del umbral independiente de mayoría de edad."""
     nacimiento = st_draw(st.dates(min_value=date(1933, 1, 1), max_value=date(2081, 12, 31)))
     umbral = _umbral_mayoria(nacimiento)
     assert umbral is not None
-    hoy = umbral + timedelta(days=st_draw(st.integers(min_value=-3, max_value=3)))
-    return hoy, nacimiento
+    dia = umbral + timedelta(days=st_draw(st.integers(min_value=-3, max_value=3)))
+    hora = st_draw(st.times())
+    return datetime.combine(dia, hora, tzinfo=UTC), nacimiento
 
 
-def _caso_prop03() -> st.SearchStrategy[tuple[date, date]]:
+def _caso_prop03() -> st.SearchStrategy[tuple[datetime, date]]:
     """Mezcla fechas uniformes con la frontera de mayoría de edad a ±3 días."""
     uniforme = st.tuples(_hoy(), st.dates(min_value=date(1900, 1, 1), max_value=date(9999, 12, 31)))
     return st.one_of(uniforme, _caso_frontera_mayoria())
+
+
+def _fecha(hoy: datetime | date) -> date:
+    """Hoy = fecha UTC del instante del Clock (requirements.md §1.1)."""
+    return hoy.astimezone(UTC).date() if isinstance(hoy, datetime) else hoy
+
+
+def _es_mayor(hoy: date, nacimiento: date) -> bool:
+    umbral = _umbral_mayoria(nacimiento)
+    return umbral is not None and hoy >= umbral
+
+
+@st.composite
+def _hoy_y_nacimiento_adulto(st_draw: st.DrawFn) -> tuple[datetime, date]:
+    """Hoy (instante UTC) y una fecha_nacimiento de 1900-01-01 hasta Hoy menos 18 años."""
+    hoy = st_draw(_hoy())
+    nacimiento = st_draw(
+        st.dates(min_value=date(1900, 1, 1), max_value=_maximo_nacimiento_adulto(_fecha(hoy)))
+    )
+    return hoy, nacimiento
+
+
+def _json_bytes(valor: Any) -> bytes:
+    """JSON en UTF-8; si hay surrogates sueltos se envían escapados (`\\udXXX`)."""
+    try:
+        return json.dumps(valor, ensure_ascii=False).encode()
+    except UnicodeEncodeError:
+        return json.dumps(valor).encode()
 
 
 def _payload_valido(
@@ -191,27 +270,36 @@ class TestProp01IdaVuelta:
     @pytest.mark.req("FEAT-000:REQ-01.1")
     @pytest.mark.req("FEAT-000:REQ-01.2")
     @given(
-        hoy=_hoy(),
+        caso=_hoy_y_nacimiento_adulto(),
         nombre=_texto_persona(),
         apellido=_texto_persona(),
         documento=_documento(),
         email=_email(),
-        data=st.data(),
+    )
+    @example(
+        caso=(datetime(2024, 1, 15, 23, 59, 59, tzinfo=UTC), date(1900, 1, 1)),
+        nombre=" Juan",
+        apellido="Pérez ",
+        documento=("PASAPORTE", "AB1234"),
+        email="a" * 127 + "@" + "b" * 126,
+    )
+    @example(
+        caso=(datetime(2024, 1, 15, 0, 0, tzinfo=UTC), date(2006, 1, 15)),
+        nombre="\u3000x",
+        apellido="Ñ" * 100,
+        documento=("DNI", "1000000"),
+        email="\x00@é",
     )
     @pytest.mark.asyncio
     async def test_alta_valida_ida_y_vuelta(
         self,
-        hoy: date,
+        caso: tuple[datetime, date],
         nombre: str,
         apellido: str,
         documento: tuple[str, str],
         email: str | None,
-        data: st.DataObject,
     ) -> None:
-        nacimiento = data.draw(
-            st.dates(min_value=date(1900, 1, 1), max_value=_maximo_nacimiento_adulto(hoy)),
-            label="nacimiento-adulto",
-        )
+        hoy, nacimiento = caso
         payload = _payload_valido(nombre, apellido, documento, nacimiento, email)
         async with _cliente(hoy) as (client, app):
             response = await client.post("/personas", json=payload)
@@ -276,7 +364,7 @@ class TestProp02UnicidadDocumento:
     @pytest.mark.asyncio
     async def test_secuencia_conserva_primera_alta(
         self,
-        hoy: date,
+        hoy: datetime,
         documentos: list[tuple[str, str]],
         indices: list[int],
         nombres: list[str],
@@ -287,7 +375,9 @@ class TestProp02UnicidadDocumento:
         secuencia = [indice % len(documentos) for indice in indices]
         nacimientos = [
             data.draw(
-                st.dates(min_value=date(1900, 1, 1), max_value=_maximo_nacimiento_adulto(hoy)),
+                st.dates(
+                    min_value=date(1900, 1, 1), max_value=_maximo_nacimiento_adulto(_fecha(hoy))
+                ),
                 label=f"nacimiento-adulto-{posicion}",
             )
             for posicion in range(len(secuencia))
@@ -356,14 +446,13 @@ class TestProp03MayoriaEdad:
     @example(caso=(date(2100, 12, 31), date(9999, 12, 31)), documento=("DNI", "12345678"))
     @pytest.mark.asyncio
     async def test_umbral_de_mayoria_de_edad(
-        self, caso: tuple[date, date], documento: tuple[str, str]
+        self, caso: tuple[datetime | date, date], documento: tuple[str, str]
     ) -> None:
         hoy, nacimiento = caso
         payload = _payload_valido("Nombre", "Apellido", documento, nacimiento, None)
-        umbral = _umbral_mayoria(nacimiento)
         async with _cliente(hoy) as (client, app):
             response = await client.post("/personas", json=payload)
-            if umbral is not None and hoy >= umbral:
+            if _es_mayor(_fecha(hoy), nacimiento):
                 assert response.status_code == 201
                 assert _cantidad_personas(app) == 1
             else:
@@ -371,111 +460,226 @@ class TestProp03MayoriaEdad:
                 assert _cantidad_personas(app) == 0
 
 
+_CLAVES = (
+    "nombre",
+    "apellido",
+    "tipo_documento",
+    "numero_documento",
+    "fecha_nacimiento",
+    "email",
+)
+_OBLIGATORIAS = _CLAVES[:5]
+_MEDIA_TYPES_INVALIDOS = (
+    "text/plain",
+    "application/xml",
+    "application/x-www-form-urlencoded",
+    "multipart/form-data",
+    "application/json-patch+json",
+    "application/jsonx",
+    "application/",
+    ";charset=utf-8",
+    "",
+)
+# application/json con parámetros que no son `token=token` (sin quoted-string, ver AGY-FUNC-004).
+_CONTENT_TYPES_PARAMETRO_INVALIDO = (
+    "application/json; charset",
+    "application/json; =utf-8",
+    "application/json; charset=utf 8",
+    "application/json; @=x",
+    "application/json; charset=utf-8; =",
+)
+# Valores de encabezado que el servidor fija: un valor inválido que coincide con ellos no es reflejo.
+_ENCABEZADOS_FIJOS = {"content-length", "content-type"}
+
+
+def _fecha_valida(texto: str) -> bool:
+    """Predicado de `fecha_nacimiento` en requirements.md §1.1."""
+    if not _RE_FECHA.fullmatch(texto):
+        return False
+    try:
+        return date.fromisoformat(texto) >= date(1900, 1, 1)
+    except ValueError:
+        return False
+
+
+def _content_type_admitido(valor: str) -> bool:
+    """Oráculo conservador: el media type es application/json (sin importar mayúsculas).
+
+    Todo lo que no cumple esto es inválido según §1.1; lo que lo cumple se excluye de la
+    estrategia de texto libre aunque sus parámetros puedan ser inválidos (esos casos van fijos).
+    """
+    return valor.split(";", 1)[0].strip(" \t").lower() == "application/json"
+
+
+def _texto_sin_surrogates(max_size: int) -> st.SearchStrategy[str]:
+    return st.text(alphabet=st.characters(exclude_categories=("Cs",)), max_size=max_size)
+
+
+def _texto_persona_invalido() -> st.SearchStrategy[str]:
+    """`nombre`/`apellido` inválidos: vacío, solo blancos, 101-1000 code points o con un C*."""
+    blancos = st.text(alphabet=_BLANCOS, min_size=1, max_size=100)
+    largo = st.integers(min_value=101, max_value=1000).flatmap(
+        lambda n: st.text(
+            alphabet=st.characters(exclude_categories=("Cs",)), min_size=n, max_size=n
+        )
+    )
+    control = st.builds(
+        lambda antes, caracter, despues: f"{antes}{caracter}{despues}",
+        _texto_sin_surrogates(99),
+        st.characters(categories=("Cc", "Cf", "Cs", "Co", "Cn")),
+        _texto_sin_surrogates(99),
+    )
+    return st.one_of(st.just(""), blancos, largo, control)
+
+
+def _numero_invalido(tipo: str) -> st.SearchStrategy[str]:
+    """`numero_documento` que no cumple el formato de su tipo (texto libre y casi válidos)."""
+    formato = _RE_DNI if tipo == "DNI" else _RE_PASAPORTE
+    digitos = st.text(alphabet="0123456789", min_size=1, max_size=15)
+    alfanumerico = st.text(
+        alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
+        min_size=1,
+        max_size=15,
+    )
+    casi_validos = st.one_of(
+        digitos,
+        alfanumerico,
+        st.builds(
+            lambda resto: f"0{resto}", st.text(alphabet="0123456789", min_size=6, max_size=7)
+        ),
+        st.builds(lambda valido: f"{valido}\n", _dni() if tipo == "DNI" else _pasaporte()),
+        st.builds(lambda valido: f" {valido}", _dni() if tipo == "DNI" else _pasaporte()),
+        st.builds(lambda valido: valido.lower(), _pasaporte()),
+        st.text(alphabet="٠١٢٣٤٥٦٧٨٩０１２３４５６７８９", min_size=6, max_size=9),
+    )
+    return st.one_of(_texto_sin_surrogates(1000), casi_validos).filter(
+        lambda texto: not formato.fullmatch(texto)
+    )
+
+
+def _fecha_invalida() -> st.SearchStrategy[str]:
+    """`fecha_nacimiento` que no es una fecha válida de §1.1."""
+    fecha_valida = st.dates(min_value=date(1900, 1, 1), max_value=date(9999, 12, 31)).map(
+        date.isoformat
+    )
+    imposible = st.builds(
+        lambda anio, mes, dia: f"{anio:04d}-{mes:02d}-{dia:02d}",
+        st.integers(0, 9999),
+        st.integers(0, 99),
+        st.integers(0, 99),
+    )
+    return st.one_of(
+        _texto_sin_surrogates(1000),
+        imposible,
+        st.dates(min_value=date(1, 1, 1), max_value=date(1899, 12, 31)).map(date.isoformat),
+        st.builds(lambda valida: f"{valida}\n", fecha_valida),
+        st.builds(
+            lambda valida, extra: f"{valida}{extra}", fecha_valida, st.text(min_size=1, max_size=5)
+        ),
+        st.builds(lambda valida: valida.replace("-", "/"), fecha_valida),
+        st.builds(
+            lambda valida: valida.translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")), fecha_valida
+        ),
+    ).filter(lambda texto: not _fecha_valida(texto))
+
+
+def _email_invalido() -> st.SearchStrategy[str]:
+    """Email que no cumple la expresión de §1.1, o con su forma pero de 255 a 1000 code points."""
+    sin_forma = st.one_of(
+        _texto_sin_surrogates(1000),
+        st.builds(
+            lambda a, b, c: f"{a}@{b}@{c}",
+            _parte_email(0, 20),
+            _parte_email(0, 20),
+            _parte_email(0, 20),
+        ),
+        st.builds(lambda a, b: f"{a}@{b}", _parte_email(0, 20), _parte_email(0, 20)),
+        st.builds(
+            lambda a, blanco, b: f"{a}{blanco}@{b}",
+            _parte_email(0, 20),
+            st.text(alphabet=_BLANCOS, min_size=1, max_size=3),
+            _parte_email(1, 20),
+        ),
+        st.builds(lambda valido: f"{valido}\n", _email_valido()),
+    ).filter(lambda texto: not _RE_EMAIL.fullmatch(texto))
+    largo = st.integers(min_value=255, max_value=1000).flatmap(
+        lambda total: st.integers(min_value=1, max_value=total - 2).flatmap(
+            lambda local: st.builds(
+                lambda a, b: f"{a}@{b}",
+                _parte_email(local, local),
+                _parte_email(total - 1 - local, total - 1 - local),
+            )
+        )
+    )
+    return st.one_of(sin_forma, largo)
+
+
 def _mutaciones_invalidas() -> st.SearchStrategy[tuple[str, Any]]:
-    """Genera cada familia inválida de PROP-04 sin descartar ejemplos."""
+    """Genera cada familia inválida de PROP-04 (design.md §4) sin descartar ejemplos."""
+    entero = st.integers(min_value=-(10**12), max_value=10**12).filter(lambda valor: valor != 422)
     tipo_equivocado = st.one_of(
-        st.integers(min_value=-99_999, max_value=99_999).filter(lambda valor: valor != 422),
+        entero,
         st.floats(allow_nan=False, allow_infinity=False),
         st.booleans(),
-        st.lists(st.integers(), max_size=3),
-        st.dictionaries(st.text(min_size=1, max_size=5), st.integers(), max_size=3),
+        st.lists(entero, max_size=3),
+        st.dictionaries(st.text(min_size=1, max_size=5), entero, max_size=3),
         st.none(),
     )
-    texto_blanco = st.text(alphabet=" \t\r\n", min_size=1, max_size=100)
-    texto_amplio = st.text(
-        alphabet=st.characters(exclude_categories=("Cs",)), min_size=0, max_size=1000
-    )
-    texto_largo = texto_amplio.filter(lambda texto: len(texto) > 100)
-    texto_control = st.builds(
-        lambda antes, despues: f"{antes}\x00{despues}",
-        texto_amplio.filter(lambda texto: len(texto) <= 50),
-        texto_amplio.filter(lambda texto: len(texto) <= 50),
-    )
-    tipo_documento_invalido = texto_amplio.filter(lambda texto: texto not in {"DNI", "PASAPORTE"})
-    numero_dni_invalido = texto_amplio.filter(
-        lambda texto: not (texto.isascii() and texto.isdigit() and 7 <= len(texto) <= 8)
-    )
-    numero_pasaporte_invalido = texto_amplio.filter(
-        lambda texto: not (texto.isascii() and texto.isalnum() and 6 <= len(texto) <= 9)
-    )
-    fecha_invalida = st.one_of(
-        st.sampled_from(["1899-12-31", "1900-02-30", "no-es-fecha"]),
-        st.dates(min_value=date(1, 1, 1), max_value=date(1899, 12, 31)).map(date.isoformat),
-    )
-    email_invalido = texto_amplio.filter(lambda texto: "@" not in texto or len(texto) > 254)
     content_type_invalido = st.one_of(
-        st.sampled_from(
-            [
-                "text/plain",
-                "application/xml",
-                "application/x-www-form-urlencoded",
-                "multipart/form-data",
-                "application/json-patch+json",
-                "application/jsonx",
-                "application/",
-                ";charset=utf-8",
-                "",
-            ]
+        st.sampled_from(_MEDIA_TYPES_INVALIDOS),
+        st.sampled_from(_CONTENT_TYPES_PARAMETRO_INVALIDO),
+        st.sampled_from(_MEDIA_TYPES_INVALIDOS[:-3]).map(str.upper),
+        st.text(
+            alphabet=st.characters(min_codepoint=0x20, max_codepoint=0x7E), max_size=300
+        ).filter(lambda valor: not _content_type_admitido(valor)),
+        st.integers(min_value=240, max_value=600).map(
+            lambda largo: "application/json; a=" + "b" * largo
         ),
-        st.text(alphabet="abcdefghijklmnopqrstuvwxyz", min_size=1, max_size=128).map(
-            lambda sufijo: f"text/{sufijo}"
-        ),
+    )
+    parametro_query = st.text(
+        alphabet=st.characters(min_codepoint=0x21, max_codepoint=0x7E, exclude_characters="&=#%+"),
+        min_size=1,
+        max_size=20,
     )
     return st.one_of(
         st.just(("extra", None)),
-        st.tuples(
-            st.just("missing"),
-            st.sampled_from(
-                ["nombre", "apellido", "tipo_documento", "numero_documento", "fecha_nacimiento"]
-            ),
-        ),
-        st.tuples(
-            st.just("tipo_equivocado"),
-            st.tuples(
-                st.sampled_from(
-                    [
-                        "nombre",
-                        "apellido",
-                        "tipo_documento",
-                        "numero_documento",
-                        "fecha_nacimiento",
-                        "email",
-                    ]
-                ),
-                tipo_equivocado,
-            ),
-        ),
+        st.tuples(st.just("missing"), st.sampled_from(_OBLIGATORIAS)),
+        st.tuples(st.just("tipo_equivocado"), st.tuples(st.sampled_from(_CLAVES), tipo_equivocado)),
         st.tuples(
             st.just("texto"),
-            st.tuples(
-                st.sampled_from(["nombre", "apellido"]),
-                st.one_of(st.just(""), texto_blanco, texto_largo, texto_control),
-            ),
+            st.tuples(st.sampled_from(["nombre", "apellido"]), _texto_persona_invalido()),
         ),
-        st.tuples(st.just("tipo_documento"), tipo_documento_invalido),
         st.tuples(
-            st.just("numero_documento"),
-            st.tuples(
-                st.sampled_from(["DNI", "PASAPORTE"]),
-                st.one_of(numero_dni_invalido, numero_pasaporte_invalido),
-            ),
+            st.just("tipo_documento"),
+            _texto_sin_surrogates(1000).filter(lambda texto: texto not in {"DNI", "PASAPORTE"}),
         ),
-        st.tuples(st.just("fecha"), fecha_invalida),
-        st.tuples(st.just("email"), email_invalido),
-        st.just(("claves_duplicadas", None)),
+        st.sampled_from(["DNI", "PASAPORTE"]).flatmap(
+            lambda tipo: st.tuples(
+                st.just("numero_documento"), st.tuples(st.just(tipo), _numero_invalido(tipo))
+            )
+        ),
+        st.tuples(st.just("fecha"), _fecha_invalida()),
+        st.tuples(st.just("email"), _email_invalido()),
+        st.tuples(st.just("claves_duplicadas"), st.sampled_from(_CLAVES)),
         st.tuples(
             st.just("no_objeto"),
             st.one_of(
-                st.lists(st.text(max_size=20), max_size=3), st.text(max_size=100), st.integers()
+                st.lists(st.text(max_size=20), max_size=3),
+                st.text(max_size=100),
+                entero,
+                st.floats(allow_nan=False, allow_infinity=False),
             ),
         ),
-        st.just(("no_json", None)),
+        st.tuples(st.just("no_json"), st.sampled_from(["texto", "truncado", "utf16"])),
         st.just(("content_type_ausente", None)),
         st.tuples(st.just("content_type"), content_type_invalido),
-        st.just(("query", None)),
-        st.just(("413_declarado", None)),
-        st.just(("413_falso", None)),
-        st.just(("413_sin_declarar", None)),
+        st.tuples(st.just("query"), st.tuples(st.booleans(), parametro_query)),
+        st.tuples(
+            st.just("413_declarado"),
+            st.tuples(st.integers(8193, 10**9), st.integers(0, 20_000)),
+        ),
+        st.tuples(st.just("413_falso"), st.tuples(st.integers(0, 8192), st.integers(8193, 20_000))),
+        st.tuples(st.just("413_sin_declarar"), st.integers(8193, 20_000)),
     )
 
 
@@ -487,22 +691,21 @@ def _valores_invalidos(
     _, cuerpo, headers, _ = solicitud
     if familia == "content_type":
         return (headers["Content-Type"],)
-    if familia in {"no_json", "413_declarado", "413_falso", "413_sin_declarar"}:
+    if familia in {"no_json", "413_declarado", "413_falso", "413_sin_declarar", "query"}:
+        return ()
+    if familia == "claves_duplicadas":
         return ()
     enviado = json.loads(cuerpo)
-    if familia == "tipo_equivocado":
+    if familia in {"tipo_equivocado", "texto"}:
         return (enviado[valor[0]],)
-    if familia == "texto":
-        return (enviado[valor[0]],)
-    if familia in {"tipo_documento", "fecha", "email"}:
+    if familia in {"tipo_documento", "fecha", "email", "numero_documento"}:
         campo = {
             "tipo_documento": "tipo_documento",
             "fecha": "fecha_nacimiento",
             "email": "email",
+            "numero_documento": "numero_documento",
         }[familia]
         return (enviado[campo],)
-    if familia == "numero_documento":
-        return (enviado["numero_documento"],)
     if familia == "no_objeto":
         return (enviado,)
     return ()
@@ -533,21 +736,42 @@ def _assert_no_refleja_valores(response: Any, valores: tuple[Any, ...]) -> None:
         for hoja in _valores_hoja(valor):
             assert not _contiene_valor(hoja, contenido)
             if isinstance(hoja, str) and hoja:
-                assert all(hoja != encabezado for encabezado in response.headers.values())
+                assert all(
+                    hoja != encabezado
+                    for nombre, encabezado in response.headers.items()
+                    if nombre.lower() not in _ENCABEZADOS_FIJOS
+                )
 
 
-def _solicitud_invalida(
-    marcador: str, mutacion: tuple[str, Any], marcador_query: str | None = None
-) -> tuple[str, bytes, dict[str, str], bool]:
-    """Construye una solicitud de PROP-04 y conserva el marcador en ella."""
-    familia, valor = mutacion
-    payload = _payload_valido(
+def _base_prop04(marcador: str) -> dict[str, Any]:
+    return _payload_valido(
         f"Nombre{marcador}",
         f"Apellido{marcador}",
         ("DNI", "34567890"),
         date(1990, 1, 1),
         f"{marcador}@example.test",
     )
+
+
+def _cuerpo_de(tamano: int, marcador: str) -> bytes:
+    prefijo = f"{marcador}:".encode()
+    return prefijo + b"x" * max(0, tamano - len(prefijo))
+
+
+def _solicitud_invalida(
+    marcador: str,
+    mutacion: tuple[str, Any],
+    marcador_query: str | None = None,
+    base: dict[str, Any] | None = None,
+) -> tuple[str, bytes, dict[str, str], bool]:
+    """Construye una solicitud de PROP-04 a partir de una Entrada válida con marcadores.
+
+    El valor inválido se envía exacto (sin sufijos), para no estrechar su familia: el marcador
+    queda en el encabezado `X-Marcador`, en los campos que la mutación no toca, en la clave extra,
+    en la query o en el cuerpo crudo, según la familia.
+    """
+    familia, valor = mutacion
+    payload = dict(base) if base is not None else _base_prop04(marcador)
     url = "/personas"
     headers = {"Content-Type": "application/json", "X-Marcador": marcador}
     transmitir_sin_longitud = False
@@ -565,54 +789,57 @@ def _solicitud_invalida(
         payload[campo] = tipo
     elif familia == "texto":
         campo, texto = valor
-        payload[campo] = f"{marcador}\x00" if not texto.strip() else f"{texto}{marcador}"
+        payload[campo] = texto
     elif familia == "tipo_documento":
-        payload["tipo_documento"] = f"{valor}{marcador}"
+        payload["tipo_documento"] = valor
     elif familia == "numero_documento":
         tipo, numero = valor
         payload["tipo_documento"] = tipo
-        payload["numero_documento"] = f"{numero}{marcador}"
+        payload["numero_documento"] = numero
     elif familia == "fecha":
-        payload["fecha_nacimiento"] = f"{valor}{marcador}"
+        payload["fecha_nacimiento"] = valor
     elif familia == "email":
-        payload["email"] = f"{valor}{marcador}"
+        payload["email"] = valor
     elif familia == "claves_duplicadas":
-        return (
-            url,
-            (
-                f'{{"nombre":"Nombre{marcador}","nombre":"Otro{marcador}",'
-                f'"apellido":"Apellido{marcador}","tipo_documento":"DNI",'
-                '"numero_documento":"34567890","fecha_nacimiento":"1990-01-01"}'
-            ).encode(),
-            headers,
-            transmitir_sin_longitud,
-        )
+        pares = [f"{json.dumps(clave)}:{json.dumps(dato)}" for clave, dato in payload.items()]
+        repetida = json.dumps(f"Otro{marcador}")
+        pares.append(f"{json.dumps(valor)}:{repetida}")
+        return url, ("{" + ",".join(pares) + "}").encode(), headers, transmitir_sin_longitud
     elif familia == "no_objeto":
-        return url, json.dumps(valor).encode(), headers, transmitir_sin_longitud
+        if isinstance(valor, list):
+            valor = [*valor, marcador]
+        elif isinstance(valor, str):
+            valor = f"{valor}{marcador}"
+        return url, _json_bytes(valor), headers, transmitir_sin_longitud
     elif familia == "no_json":
-        return url, f"no-json-{marcador}".encode(), headers, transmitir_sin_longitud
+        cuerpos = {
+            "texto": f"no-json-{marcador}".encode(),
+            "truncado": _json_bytes(payload)[:-1],
+            "utf16": json.dumps(payload, ensure_ascii=False).encode("utf-16"),
+        }
+        return url, cuerpos[valor], headers, transmitir_sin_longitud
     elif familia == "content_type_ausente":
-        return (
-            url,
-            json.dumps(payload, ensure_ascii=False).encode(),
-            {"X-Marcador": marcador},
-            False,
-        )
+        return url, _json_bytes(payload), {"X-Marcador": marcador}, False
     elif familia == "content_type":
         headers["Content-Type"] = valor
     elif familia == "query":
-        url = f"/personas?marcador={marcador_query or marcador}"
-    elif familia.startswith("413_"):
-        cuerpo = (f"{marcador}:" + "x" * 8193).encode()
-        if familia == "413_declarado":
-            headers["Content-Length"] = str(len(cuerpo))
-        elif familia == "413_falso":
-            headers["Content-Length"] = "0"
-        else:
-            transmitir_sin_longitud = True
+        marcador_url = marcador_query or marcador
+        en_nombre, otro = valor
+        nombre, dato = (marcador_url, otro) if en_nombre else (otro, marcador_url)
+        url = f"/personas?{nombre}={dato}"
+    elif familia == "413_declarado":
+        declarado, tamano = valor
+        cuerpo = _cuerpo_de(tamano, marcador)
+        headers["Content-Length"] = str(declarado)
         return url, cuerpo, headers, transmitir_sin_longitud
+    elif familia == "413_falso":
+        declarado, tamano = valor
+        headers["Content-Length"] = str(declarado)
+        return url, _cuerpo_de(tamano, marcador), headers, transmitir_sin_longitud
+    elif familia == "413_sin_declarar":
+        return url, _cuerpo_de(valor, marcador), headers, True
 
-    return url, json.dumps(payload, ensure_ascii=False).encode(), headers, transmitir_sin_longitud
+    return url, _json_bytes(payload), headers, transmitir_sin_longitud
 
 
 async def _enviar_solicitud(
@@ -647,6 +874,13 @@ class TestProp04RechazoSinMutacion:
     @pytest.mark.req("FEAT-000:REQ-01.7")
     @given(marcador=_marcador(), mutacion=_mutaciones_invalidas())
     @example(marcador="MRK-REFLEXION-CERO", mutacion=("tipo_equivocado", ("nombre", 0)))
+    @example(marcador="MRK-EJEMPLO-DNI", mutacion=("tipo_documento", "dni"))
+    @example(marcador="MRK-EJEMPLO-SALTO", mutacion=("numero_documento", ("DNI", "12345678\n")))
+    @example(marcador="MRK-EJEMPLO-VACIO", mutacion=("texto", ("nombre", "")))
+    @example(marcador="MRK-EJEMPLO-BLANCOS", mutacion=("texto", ("apellido", " \u3000\t")))
+    @example(marcador="MRK-EJEMPLO-SURROGATE", mutacion=("texto", ("nombre", "Ana\ud800")))
+    @example(marcador="MRK-EJEMPLO-FECHA", mutacion=("fecha", "1990-01-01\n"))
+    @example(marcador="MRK-EJEMPLO-EMAIL", mutacion=("email", "a b@c"))
     @pytest.mark.asyncio
     async def test_familias_invalidas_no_mutan_ni_reflejan(
         self, marcador: str, mutacion: tuple[str, Any]
@@ -689,12 +923,35 @@ def _texto_registro(record: logging.LogRecord) -> str:
 
 
 @st.composite
-def _caso_menor(st_draw: st.DrawFn) -> tuple[date, date]:
-    hoy = st_draw(_hoy())
-    nacimiento = st_draw(
-        st.dates(min_value=date(hoy.year - 17, 1, 1), max_value=date(9999, 12, 31))
+def _caso_menor(st_draw: st.DrawFn) -> tuple[datetime | date, date]:
+    """Menor de edad generado como en PROP-03: los casos de su estrategia que dan 422."""
+    hoy, nacimiento = st_draw(
+        _caso_prop03().filter(lambda caso: not _es_mayor(_fecha(caso[0]), caso[1]))
     )
     return hoy, nacimiento
+
+
+def _con_marcador(texto: str, marcador: str, maximo: int) -> str:
+    """Inserta el marcador en un texto generado sin pasar `maximo` code points."""
+    recorte = texto[: maximo - len(marcador)]
+    mitad = len(recorte) // 2
+    return f"{recorte[:mitad]}{marcador}{recorte[mitad:]}"
+
+
+@st.composite
+def _persona_marcada(st_draw: st.DrawFn, marcador: str) -> dict[str, Any]:
+    """Alta válida generada como en PROP-01 cuyos nombre, apellido y email llevan el marcador."""
+    nombre = _con_marcador(st_draw(_texto_persona(), label="nombre"), marcador, 100)
+    apellido = _con_marcador(st_draw(_texto_persona(), label="apellido"), marcador, 100)
+    local = _con_marcador(st_draw(_parte_email(1, 126), label="email-local"), marcador, 126)
+    dominio = st_draw(_parte_email(1, 126), label="email-dominio")
+    documento = st_draw(_documento(), label="documento")
+    return {
+        "nombre": nombre,
+        "apellido": apellido,
+        "documento": documento,
+        "email": f"{local}@{dominio}",
+    }
 
 
 class TestProp05DatosPersonalesFueraLogs:
@@ -707,32 +964,39 @@ class TestProp05DatosPersonalesFueraLogs:
     @given(
         marcador=_marcador(),
         marcador_query=_marcador(),
-        documento=_documento(),
         caso_menor=_caso_menor(),
         mutacion=_mutaciones_invalidas(),
+        data=st.data(),
     )
     @pytest.mark.asyncio
     async def test_datos_personales_fuera_de_logs_y_errores(
         self,
         marcador: str,
         marcador_query: str,
-        documento: tuple[str, str],
-        caso_menor: tuple[date, date],
+        caso_menor: tuple[datetime | date, date],
         mutacion: tuple[str, Any],
+        data: st.DataObject,
     ) -> None:
+        assume(marcador != marcador_query)
         hoy, nacimiento_menor = caso_menor
-        nombre = f"Nombre{marcador}"
-        apellido = f"Apellido{marcador}"
-        email = f"{marcador}@example.test"
-        nacimiento = date(1900, 1, 1)
-        payload = _payload_valido(nombre, apellido, documento, nacimiento, email)
-        documento_menor = ("PASAPORTE", "ABC123") if documento[0] == "DNI" else ("DNI", "34567890")
+        persona = data.draw(_persona_marcada(marcador), label="persona")
+        nacimiento = data.draw(
+            st.dates(min_value=date(1900, 1, 1), max_value=_maximo_nacimiento_adulto(_fecha(hoy))),
+            label="nacimiento-adulto",
+        )
+        documento = persona["documento"]
+        documento_menor = data.draw(
+            _documento().filter(lambda otro: otro != documento), label="documento-menor"
+        )
+        payload = _payload_valido(
+            persona["nombre"], persona["apellido"], documento, nacimiento, persona["email"]
+        )
         datos_persona = (
-            nombre,
-            apellido,
+            persona["nombre"],
+            persona["apellido"],
             documento[1],
             nacimiento.isoformat(),
-            email,
+            persona["email"],
             documento_menor[1],
             nacimiento_menor.isoformat(),
             marcador,
@@ -750,14 +1014,19 @@ class TestProp05DatosPersonalesFueraLogs:
                 menor = await client.post(
                     "/personas",
                     json=_payload_valido(
-                        nombre, apellido, documento_menor, nacimiento_menor, email
+                        persona["nombre"],
+                        persona["apellido"],
+                        documento_menor,
+                        nacimiento_menor,
+                        persona["email"],
                     ),
                 )
                 invalido = await _enviar_solicitud(
-                    client, _solicitud_invalida(marcador, mutacion, marcador_query)
+                    client, _solicitud_invalida(marcador, mutacion, marcador_query, base=payload)
                 )
                 sobredimensionado = await _enviar_solicitud(
-                    client, _solicitud_invalida(marcador, ("413_falso", None))
+                    client,
+                    _solicitud_invalida(marcador, ("413_falso", (0, 8193)), base=payload),
                 )
             familia, _ = mutacion
             estado_invalido, codigo_invalido = (

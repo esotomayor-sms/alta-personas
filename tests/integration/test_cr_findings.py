@@ -449,8 +449,12 @@ class TestCR05LogOn500:
     """CR-05: Verificar que el camino 500 emite log."""
 
     @pytest.mark.req("FEAT-000:REQ-01.11")
-    def test_500_emite_log_con_correlation_id(self) -> None:
-        """CR-05: Una excepción no controlada emite log con correlation_id."""
+    def test_500_emite_log_con_correlation_id(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """CR-05: Una excepción no controlada responde 500 y emite log con su correlation_id."""
+        from alta_personas.modules.personas.infrastructure.repositorio_sql import (
+            RepositorioPersonasSQL,
+        )
+
         settings = Settings(database_url=__import__("pydantic").SecretStr("sqlite://"))
         clock = ClockFijo(date(2024, 1, 15))
         app = crear_app(settings, clock)
@@ -464,44 +468,46 @@ class TestCR05LogOn500:
             def emit(self, record: logging.LogRecord) -> None:
                 self.records.append(record)
 
+        def agregar_falla(_: RepositorioPersonasSQL, __: object) -> None:
+            raise RuntimeError("fallo-agregar-marcado")
+
+        monkeypatch.setattr(RepositorioPersonasSQL, "agregar", agregar_falla)
         handler = ExtraCaptureHandler()
         logger = logging.getLogger("alta_personas")
         logger.addHandler(handler)
         logger.setLevel(logging.INFO)
 
         try:
-            with TestClient(app) as client:
-                # Forzar un error interno enviando un JSON que cause error
-                # en el parser (no es el caso, así que usamos un mock)
-                # En su lugar, verificamos que cualquier petición emite log
-                payload = {
-                    "nombre": "Test",
-                    "apellido": "User",
-                    "tipo_documento": "DNI",
-                    "numero_documento": "99999999",
-                    "fecha_nacimiento": "1990-01-01",
-                }
+            with TestClient(app, raise_server_exceptions=False) as client:
                 response = client.post(
                     "/personas",
-                    json=payload,
+                    json={
+                        "nombre": "Test",
+                        "apellido": "User",
+                        "tipo_documento": "DNI",
+                        "numero_documento": "99999999",
+                        "fecha_nacimiento": "1990-01-01",
+                    },
                     headers={"Content-Type": "application/json"},
                 )
-                # Puede ser 201 o 422 si ya existe
-                assert response.status_code in [201, 422]
-
-            # Verificar que se emitió al menos un log
-            assert len(handler.records) >= 1, "No se emitieron logs"
-
-            # Verificar que el log tiene los campos esperados
-            for record in handler.records:
-                if "Petición procesada" in record.getMessage():
-                    assert hasattr(record, "correlation_id") or "correlation_id" in str(
-                        record.__dict__
-                    )
-                    break
-
         finally:
             logger.removeHandler(handler)
+
+        assert response.status_code == 500
+        assert response.json()["code"] == "ERROR_INTERNO"
+        correlation_id = response.headers["X-Correlation-ID"]
+        assert response.json()["correlation_id"] == correlation_id
+
+        peticion = [r for r in handler.records if r.getMessage() == "Petición procesada"]
+        assert len(peticion) == 1
+        assert getattr(peticion[0], "status", None) == 500
+        assert getattr(peticion[0], "correlation_id", None) == correlation_id
+
+        errores = [r for r in handler.records if r.getMessage() == "Error interno"]
+        assert len(errores) == 1
+        assert getattr(errores[0], "correlation_id", None) == correlation_id
+        assert getattr(errores[0], "exc_class", None) == "RuntimeError"
+        assert all("fallo-agregar-marcado" not in str(r.__dict__) for r in handler.records)
 
 
 class TestCR12LogRecordInspection:
@@ -766,8 +772,14 @@ class TestCR16MissingCases:
                 },
             )
 
-            # 404 o 422 dependiendo de la ruta
-            assert response.status_code in [404, 422]
+            # redirect_slashes=False: /personas/ no existe (design.md §3.2)
+            assert response.status_code == 404
+            assert response.headers["content-type"].startswith("application/problem+json")
+            assert response.json()["code"] == "RECURSO_NO_ENCONTRADO"
+            assert all(
+                "MARCADOR_SECRETO_123" not in valor and "MARCADOR_HEADER_456" not in valor
+                for valor in response.headers.values()
+            )
             # Verificar que los marcadores no aparecen en la respuesta
             response_text = response.text
             assert "MARCADOR_SECRETO_123" not in response_text

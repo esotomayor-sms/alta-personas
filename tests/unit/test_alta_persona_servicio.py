@@ -165,10 +165,17 @@ class TestAltaPersona:
         repositorio = RepositorioPersonasSQL(session)
         servicio = AltaPersona(repositorio, clock_fijo)
 
-        # Mockear confirmar para que falle
-        with patch.object(repositorio, "confirmar", side_effect=RuntimeError("Error")):
+        # confirmar falla después de agregar: el caso de uso debe revertir una vez
+        with (
+            patch.object(repositorio, "confirmar", side_effect=RuntimeError("Error")),
+            patch.object(repositorio, "revertir", wraps=repositorio.revertir) as revertir_spy,
+        ):
             with pytest.raises(RuntimeError):
                 servicio.ejecutar(datos_alta_validos)
+
+        assert revertir_spy.call_count == 1
+        # La fila agregada quedó revertida: la sesión ya no la ve
+        assert session.scalar(select(func.count()).select_from(personas)) == 0
 
     @pytest.mark.req("FEAT-000:REQ-01.4")
     @pytest.mark.req("FEAT-000:REQ-01.12")
