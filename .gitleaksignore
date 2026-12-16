@@ -1,0 +1,4 @@
+# Archived false positive in the formal Gate 2 attempt-001 evidence.
+# This exact commit fingerprint suppresses only generic-api-key at this historical line.
+# Do not replace it with a path, rule, or broader commit exclusion.
+021e58c096c5f3b9d42c17d64721be763a2b4a76:tests/integration/test_cr_findings.py:generic-api-key:668
