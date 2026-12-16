@@ -129,7 +129,9 @@ def _validar_registro(
     extra = sorted(
         ident
         for ident, finding in registrados.items()
-        if finding["origin"] == "internal-review" and ident not in abiertos and ident not in cerrados
+        if finding["origin"] == "internal-review"
+        and ident not in abiertos
+        and ident not in cerrados
     )
     if extra:
         raise HandoffError(

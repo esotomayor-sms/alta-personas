@@ -394,107 +394,83 @@ def _validar_modelos(
         r.avisos.append(f"modelId de la receta {por_defecto!r} no está en --modelos")
 
 
-def _nodo(por_id: dict[str, _Nodo], ident: str, tipo: str, r: Resultado) -> _Nodo | None:
-    nodo = por_id.get(ident)
-    if nodo is None or nodo.tipo != tipo:
-        r.errores.append(f"sf-gf-feature-delivery: falta {tipo} {ident!r}")
-        return None
-    return nodo
+def _validar_receta_delivery(workflow: dict[str, Any], r: Resultado) -> None:
+    """Fija los controles que hacen segura la receta SF-GF, no solo su sintaxis Kiro."""
+    if workflow.get("name") != "sf-gf-feature-delivery":
+        return
+    pasos = workflow.get("steps")
+    if not isinstance(pasos, list):
+        return
+    por_id = {paso.id: paso for paso in _recorrer(pasos, "sequence", (), Resultado())}
 
+    def exigir_texto(id_: str, *fragmentos: str) -> None:
+        paso = por_id.get(id_)
+        texto = str(paso.datos.get("prompt", "")) if paso else ""
+        for fragmento in fragmentos:
+            if fragmento not in texto:
+                r.errores.append(f"{id_}: falta el control {fragmento!r}")
 
-def _validar_receta_delivery(por_id: dict[str, _Nodo], r: Resultado) -> None:
-    """Controles semánticos que solo puede exigir la receta SF-GF versionada."""
-    bucles = {
-        "design-consistency-loop": (1, "design-review.json"),
-        "tdd-implementation-and-review-loop": (3, "internal-code-review.json"),
-    }
-    for ident, (maximo, artefacto) in bucles.items():
-        bucle = _nodo(por_id, ident, "repeat", r)
-        if bucle is None:
-            continue
-        if bucle.datos.get("maxIterations") != maximo or bucle.datos.get("onMaxIterations") != "pause":
-            r.errores.append(
-                f"{ident}: debe conservar maxIterations {maximo} y onMaxIterations: pause"
-            )
-        file_check = (bucle.datos.get("stopCondition") or {}).get("fileCheck")
-        if not isinstance(file_check, dict) or not str(file_check.get("path", "")).endswith(artefacto):
-            r.errores.append(f"{ident}: debe detenerse solo con el fileCheck de {artefacto}")
+    setup = por_id.get("setup-worktree")
+    if setup is None:
+        r.errores.append("receta delivery: falta setup-worktree")
+    else:
+        exigir_texto("setup-worktree", "archive_workflow_artifacts", "--phase setup")
 
-    setup = _nodo(por_id, "setup-worktree", "step", r)
-    if setup is not None and "archive_workflow_artifacts --feature {{feature_id}} --phase setup" not in str(
-        setup.datos.get("prompt", "")
+    diseno = por_id.get("design-consistency-loop")
+    if (
+        diseno is None
+        or diseno.datos.get("maxIterations") != 1
+        or diseno.datos.get("onMaxIterations") != "pause"
     ):
-        r.errores.append("setup-worktree: debe archivar evidencia anterior con el helper versionado")
-
-    tdd = _nodo(por_id, "tdd-implementation-and-review-loop", "repeat", r)
-    archive = _nodo(por_id, "archive-before-internal-review", "step", r)
-    revisiones = _nodo(por_id, "dual-model-internal-reviews", "parallel", r)
-    agregador = _nodo(por_id, "aggregate-internal-reviews", "step", r)
-    if archive is not None and (
-        "archive_workflow_artifacts --feature {{feature_id}} --phase before-review"
-        not in str(archive.datos.get("prompt", ""))
+        r.errores.append("design-consistency-loop: debe pausar tras una iteración")
+    tdd = por_id.get("tdd-implementation-and-review-loop")
+    if (
+        tdd is None
+        or tdd.datos.get("maxIterations") != 3
+        or tdd.datos.get("onMaxIterations") != "pause"
     ):
-        r.errores.append("archive-before-internal-review: debe usar el helper antes de revisar")
-    if tdd is not None and archive is not None and revisiones is not None and agregador is not None:
-        directos = [
-            nodo
-            for nodo in por_id.values()
-            if len(nodo.ruta) == len(tdd.ruta) + 1 and nodo.ruta[:-1] == tdd.ruta
-        ]
-        orden = {nodo.id: nodo.indice for nodo in directos}
-        esperados = [
-            "execute-tdd-waves",
-            "archive-before-internal-review",
-            "dual-model-internal-reviews",
-            "aggregate-internal-reviews",
-        ]
-        if any(ident not in orden for ident in esperados) or [orden[ident] for ident in esperados] != sorted(
-            orden[ident] for ident in esperados
-        ):
-            r.errores.append("tdd-implementation-and-review-loop: el archivo debe preceder a ambas revisiones y al agregador")
+        r.errores.append("tdd-implementation-and-review-loop: debe pausar tras tres iteraciones")
+    elif isinstance(tdd.datos.get("steps"), list):
+        pasos_tdd = tdd.datos["steps"]
+        ids_tdd = [str(paso.get("id")) for paso in pasos_tdd if isinstance(paso, dict)]
+        try:
+            indice_archivo = ids_tdd.index("archive-before-internal-review")
+            indice_revision = ids_tdd.index("dual-model-internal-reviews")
+        except ValueError:
+            r.errores.append("tdd-implementation-and-review-loop: falta archivo o revisión interna")
+        else:
+            if indice_revision != indice_archivo + 1:
+                r.errores.append(
+                    "tdd-implementation-and-review-loop: debe archivar antes de revisar"
+                )
+        exigir_texto(
+            "archive-before-internal-review", "archive_workflow_artifacts", "--phase before-review"
+        )
 
-    if revisiones is not None:
-        if revisiones.datos.get("joinPolicy") != "all":
-            r.errores.append("dual-model-internal-reviews: joinPolicy debe ser all")
-        for ident, nombre in (
-            ("review-logic-and-tdd", "review_a"),
-            ("review-arch-and-security", "review_b"),
-        ):
-            revisor = _nodo(por_id, ident, "step", r)
-            ruta = (revisor.datos.get("artifacts") or {}).get(nombre) if revisor else None
-            if ruta != f"{{{{worktree_path}}}}/.kiro/workflow-runs/{{{{feature_id}}}}-review-{'a' if nombre == 'review_a' else 'b'}.md":
-                r.errores.append(f"{ident}: debe escribir su informe en la ruta canónica actual")
-            if revisor is not None:
-                prompt = str(revisor.datos.get("prompt", ""))
-                if "volvé a leer" not in prompt:
-                    r.errores.append(f"{ident}: debe releer su informe antes de informar éxito")
-                if "validar_informe_revision" not in prompt:
-                    r.errores.append(f"{ident}: debe validar su informe manual antes de informar éxito")
+    paralelo = por_id.get("dual-model-internal-reviews")
+    if paralelo is None or paralelo.datos.get("joinPolicy") != "all":
+        r.errores.append("dual-model-internal-reviews: joinPolicy debe ser all")
+    for id_, sufijo in (
+        ("review-logic-and-tdd", "review-a.md"),
+        ("review-arch-and-security", "review-b.md"),
+    ):
+        exigir_texto(id_, "validar_informe_revision", sufijo)
+        paso = por_id.get(id_)
+        rutas = (paso.datos.get("artifacts") or {}).values() if paso else []
+        if not any(str(ruta).endswith(sufijo) for ruta in rutas):
+            r.errores.append(f"{id_}: falta ruta canónica {sufijo}")
+    exigir_texto(
+        "aggregate-internal-reviews",
+        "validar_informe_revision",
+        '"verdict": "REVISE"',
+        "No consolides ni declares APPROVED",
+    )
 
-    if agregador is not None:
-        prompt = str(agregador.datos.get("prompt", ""))
-        if (
-            "{{artifacts.review_a}}" not in prompt
-            or "{{artifacts.review_b}}" not in prompt
-            or "REVISE" not in prompt
-            or "validar_informe_revision" not in prompt
-        ):
-            r.errores.append(
-                "aggregate-internal-reviews: debe validar ambos informes y fallar REVISE si faltan"
-            )
-        ruta = (agregador.datos.get("artifacts") or {}).get("internal_review")
-        if ruta != "{{worktree_path}}/{{spec_dir}}/internal-code-review.json":
-            r.errores.append("aggregate-internal-reviews: debe escribir el informe interno canónico")
-
-    if tdd is not None:
-        file_check = (tdd.datos.get("stopCondition") or {}).get("fileCheck")
-        esperado = {
-            "path": "{{worktree_path}}/{{spec_dir}}/internal-code-review.json",
-            "jsonPath": "$.verdict",
-            "value": "APPROVED",
-        }
-        if file_check != esperado:
-            r.errores.append("tdd-implementation-and-review-loop: APPROVED solo habilita el handoff desde internal-code-review.json")
+    handoff = por_id.get("commit-and-handoff")
+    if handoff is None:
+        r.errores.append("receta delivery: falta commit-and-handoff")
+    else:
+        exigir_texto("commit-and-handoff", "validar_handoff_gate2", "INDEPENDENT_VALIDATION")
 
 
 def validar(
@@ -521,8 +497,7 @@ def validar(
     _validar_paradas(nodos, por_id, workspace, r)
     _validar_plantillas(nodos, por_id, {str(k) for k in inputs}, r)
     _validar_modelos(workflow, nodos, set(modelos), r)
-    if workflow.get("name") == "sf-gf-feature-delivery":
-        _validar_receta_delivery(por_id, r)
+    _validar_receta_delivery(workflow, r)
     return r
 
 

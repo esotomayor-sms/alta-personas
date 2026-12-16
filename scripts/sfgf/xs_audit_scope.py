@@ -3,7 +3,7 @@
 El auditor puede recomendar cambios, pero no reabrir una decisión aprobada. En una
 Feature XS solamente una contradicción directa, documentada contra una decisión del
 manifiesto, puede dejar un bloqueante abierto. Las deudas de plataforma quedan en la
-evidencia y nunca cuentan para Gate 1.
+evidencia y nunca cuentan como bloqueantes.
 """
 
 from __future__ import annotations
@@ -147,7 +147,7 @@ def _pasaje_aprobado(alcance: AlcanceXS, clausula: str) -> str:
     if not requisitos.is_file():
         raise AlcanceXSError("faltan requirements.md para verificar los pasajes XS")
     patron = re.compile(rf"^- \*\*`{re.escape(clausula)}`[^`]*\*\*:\s*`([^`\n]+)`$", re.MULTILINE)
-    coincidencias = patron.findall(requisitos.read_text(encoding="utf-8"))
+    coincidencias = [str(item) for item in patron.findall(requisitos.read_text(encoding="utf-8"))]
     if len(coincidencias) != 1:
         raise AlcanceXSError(f"no se puede verificar el pasaje aprobado de {clausula}")
     return coincidencias[0]
@@ -208,7 +208,8 @@ def _validar_hallazgos(alcance: AlcanceXS, seccion: str) -> tuple[list[HallazgoX
             )
         if hallazgo.severidad in {"CRITICAL", "HIGH"}:
             raise AlcanceXSError(
-                "solo una CONTRADICCION_DIRECTA contra una decisión aprobada puede bloquear Gate 1"
+                "solo una CONTRADICCION_DIRECTA contra una decisión aprobada puede contar como "
+                "bloqueante"
             )
         if hallazgo.ambito == "FUNCIONAL":
             if not hallazgo.clausulas or not hallazgo.clausulas <= alcance.clausulas:
@@ -342,7 +343,7 @@ def verificar_reporte_gatekeeper(spec: Path, hallazgos: object) -> int | None:
             )
         if severidad in {"CRITICAL", "HIGH"}:
             raise AlcanceXSError(
-                "solo una CONTRADICCION_DIRECTA puede bloquear Gate 1 en un reporte XS"
+                "solo una CONTRADICCION_DIRECTA puede contar como bloqueante en un reporte XS"
             )
         if ambito == "FUNCIONAL":
             if (
@@ -355,3 +356,10 @@ def verificar_reporte_gatekeeper(spec: Path, hallazgos: object) -> int | None:
         elif clausulas not in (None, []) or decision is not None:
             raise AlcanceXSError("una deuda PLATAFORMA XS no puede citar el contrato congelado")
     return bloqueantes
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
+    parser.parse_args()

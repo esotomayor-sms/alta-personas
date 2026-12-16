@@ -20,7 +20,16 @@ a llamar al modelo y en su lugar lo verifica (`verificar_gate2`).
 Un reporte solo vale si el commit que evaluó es ancestro de HEAD y todo lo posterior (incluido el
 árbol sin commitear) toca únicamente archivos de resultado. Solo registra en `AGENT_BUILDING` o
 `INDEPENDENT_VALIDATION`, y no registra dos veces el mismo commit.
-Salida: 0 = registrado, 1 = no se puede registrar, 2 = error de uso.
+
+Un reporte con `evaluation_classification: INFRASTRUCTURE_INCIDENT` (esquema 1.3: un auditor falló o
+no cubrió lo obligatorio) no es una evaluación formal de la Feature: no se registra, no se archiva,
+no cuenta un intento ni cambia el estado, así que nunca lleva a `BLOCKED`. Se vuelve a correr el
+Gate 2 sobre el mismo commit. Como nada limita los incidentes, se cuentan los seguidos de ese
+commit en los artefactos `gate-report-intento-N` (necesita `gh`): al llegar a `--max-incidentes` la
+salida es 4 en vez de 3, y `gate.yml` ya no vuelve a llamar al modelo (`frenar_incidentes`).
+Salida: 0 = registrado, 1 = no se puede registrar, 2 = error de uso, 3 = incidente de
+infraestructura (nada registrado, volver a correr el Gate 2), 4 = incidentes seguidos hasta el
+máximo (nada registrado; no reintentar: revisar el proveedor o hacer un commit nuevo).
 """
 
 from __future__ import annotations
@@ -33,13 +42,16 @@ from pathlib import Path
 from typing import Any
 
 from .gate2_registro import (
+    MAX_INCIDENTES_POR_DEFECTO,
     GhNoDisponible,
+    IncidenteDeInfraestructura,
     RegistroError,
     commit_actual,
     corridas_del_gate,
     descargar_artefacto,
     exigir_codigo_evaluado,
     leer_reporte,
+    racha_de_incidentes,
 )
 from .gen_feature_map import MapaError, regenerar
 from .helpers import find_spec, load_yaml, repo_root, write_yaml
@@ -136,7 +148,8 @@ def _registrar(args: argparse.Namespace, spec: Path) -> None:
         historial = spec / "gate2-history" / f"attempt-{intentos:03d}-{evaluado}"
         if historial.exists():
             raise RegistroError(
-                f"el historial {historial.relative_to(spec)} ya existe: un intento no se sobrescribe"
+                f"el historial {historial.relative_to(spec)} ya existe: "
+                "un intento no se sobrescribe"
             )
         # Copiar primero a un directorio temporal evita dejar un archivo parcial en una ruta de
         # historial inmutable si un reporte o anexo no se puede leer durante el archivado. Solo
@@ -155,7 +168,8 @@ def _registrar(args: argparse.Namespace, spec: Path) -> None:
             (spec / "gate2-history").mkdir(parents=True, exist_ok=True)
             if historial.exists():
                 raise RegistroError(
-                    f"el historial {historial.relative_to(spec)} ya existe: un intento no se sobrescribe"
+                    f"el historial {historial.relative_to(spec)} ya existe: "
+                    "un intento no se sobrescribe"
                 )
             staging.rename(historial)
         relativa = (historial / "validation-report.json").relative_to(repo_root()).as_posix()
@@ -175,12 +189,46 @@ def _registrar(args: argparse.Namespace, spec: Path) -> None:
         )
 
 
+def _informar_incidente(args: argparse.Namespace, incidente: IncidenteDeInfraestructura) -> int:
+    """Imprime el incidente y decide entre 3 (reintentar) y 4 (ya son demasiados seguidos)."""
+    print(f"[gate2] {args.feature}: {incidente}", file=sys.stderr)
+    maximo = args.max_incidentes
+    if maximo <= 0 or not incidente.commit:
+        return 3
+    try:
+        racha = racha_de_incidentes(incidente.commit, args.feature, maximo)
+    except RegistroError as exc:  # sin `gh` o sin red: el recuento es un extra, no un requisito
+        print(f"[gate2] no se pudieron contar los incidentes seguidos: {exc}", file=sys.stderr)
+        return 3
+    if racha.incidentes >= maximo:
+        print(
+            f"[gate2] {racha.incidentes} incidentes de infraestructura seguidos sobre este commit "
+            f"(máximo {maximo}): no parece transitorio. No reintentes: el CI ya no llamará al "
+            "modelo. Revisá el proveedor y los reportes `gate-report-intento-N` de la corrida, o "
+            "hacé un commit nuevo.",
+            file=sys.stderr,
+        )
+        return 4
+    if racha.incidentes:
+        print(
+            f"[gate2] incidente {racha.incidentes} de {maximo} seguidos sobre este commit",
+            file=sys.stderr,
+        )
+    return 3
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--feature", required=True)
     parser.add_argument("--reporte", help="validation-report.json ya descargado")
     parser.add_argument("--run", type=int, help="identificador de la corrida de gate.yml")
     parser.add_argument("--max-attempts", type=int, default=3)
+    parser.add_argument(
+        "--max-incidentes",
+        type=int,
+        default=MAX_INCIDENTES_POR_DEFECTO,
+        help="incidentes seguidos a partir de los cuales la salida es 4; 0 no los cuenta",
+    )
     args = parser.parse_args()
     if args.reporte is not None and args.run is not None:
         parser.error("--reporte y --run son excluyentes")
@@ -195,6 +243,8 @@ def main() -> int:
             f"error: {exc}; instalalo o pasá --reporte con el reporte descargado", file=sys.stderr
         )
         return 1
+    except IncidenteDeInfraestructura as exc:
+        return _informar_incidente(args, exc)
     except RegistroError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

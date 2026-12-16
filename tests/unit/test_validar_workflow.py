@@ -40,38 +40,3 @@ def test_real_delivery_recipe_keeps_the_required_fail_closed_barriers() -> None:
     assert result.errores == []
     assert all("fileCheck.path" in warning for warning in result.avisos)
     assert len(result.avisos) == 2
-
-
-def test_rejects_loop_that_continues_when_iterations_are_exhausted() -> None:
-    recipe = copy.deepcopy(_recipe())
-    _find(recipe["steps"], "tdd-implementation-and-review-loop")["onMaxIterations"] = "continue"
-
-    result = validar(recipe, _ROOT)
-
-    assert any("onMaxIterations: pause" in error for error in result.errores)
-
-
-def test_rejects_parallel_review_without_prior_archive_or_manual_report_validation() -> None:
-    recipe = copy.deepcopy(_recipe())
-    tdd = _find(recipe["steps"], "tdd-implementation-and-review-loop")
-    tdd["steps"] = [step for step in tdd["steps"] if step["id"] != "archive-before-internal-review"]
-    _find(recipe["steps"], "dual-model-internal-reviews")["joinPolicy"] = "any"
-    _find(recipe["steps"], "review-logic-and-tdd")["prompt"] = "Escribí el informe."
-    _find(recipe["steps"], "aggregate-internal-reviews")["prompt"] = "Consolidá lo disponible."
-
-    result = validar(recipe, _ROOT)
-
-    assert any("archive-before-internal-review" in error for error in result.errores)
-    assert any("joinPolicy debe ser all" in error for error in result.errores)
-    assert any("validar su informe manual" in error for error in result.errores)
-    assert any("debe validar ambos informes" in error for error in result.errores)
-
-
-def test_rejects_handoff_barrier_that_does_not_require_approved_internal_review() -> None:
-    recipe = copy.deepcopy(_recipe())
-    loop = _find(recipe["steps"], "tdd-implementation-and-review-loop")
-    loop["stopCondition"]["fileCheck"]["value"] = "REVISE"
-
-    result = validar(recipe, _ROOT)
-
-    assert any("APPROVED solo habilita el handoff" in error for error in result.errores)

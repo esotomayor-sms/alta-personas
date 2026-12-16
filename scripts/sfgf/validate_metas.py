@@ -44,7 +44,8 @@ def release_errors(fid: str, lifecycle: dict[str, Any]) -> list[str]:
         and uat.get("receipt_sha256")
     ):
         errores.append(
-            f"{fid}: RELEASED sin aceptación Gate 3 con recibo (accepted, accepted_at, receipt_ref, receipt_sha256)"
+            f"{fid}: RELEASED sin aceptación Gate 3 con recibo "
+            "(accepted, accepted_at, receipt_ref, receipt_sha256)"
         )
     signoff = lifecycle.get("gate_1_spec_signoff") or {}
     firmas = [

@@ -10,7 +10,8 @@ import sys
 
 from .gate2_registro import RegistroError, validar_reporte_gate2_aprobado
 from .helpers import find_spec, load_yaml, write_yaml
-from .validar_handoff_gate2 import HandoffError, validar as validar_handoff_gate2
+from .validar_handoff_gate2 import HandoffError
+from .validar_handoff_gate2 import validar as validar_handoff_gate2
 from .validate_metas import release_errors
 
 _PAST_GATE1 = {

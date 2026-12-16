@@ -1,47 +1,77 @@
-"""Abre una nueva versión de una spec para un Change Request.
+"""Abre una versión nueva de la spec de una Feature que vuelve a `SPECIFYING` (Change Request).
 
-Uso:
-    python -m scripts.sfgf.open_spec_version --feature FEAT-002 --version 1.1.0 \
-        --reason "Corrección de auditoría"
+Uso, con la Feature ya en `SPECIFYING` (antes: `set_status --to BLOCKED` y `--to SPECIFYING`):
+    python -m scripts.sfgf.open_spec_version --feature FEAT-002 --version 1.1.0 \\
+        --reason "Change Request: el límite de reintentos pasa a 5"
 
-Solo se ejecuta tras llevar la Feature a BLOCKED y volverla a SPECIFYING. Conserva la evidencia
-anterior bajo `historial/<versión>/`, incrementa la versión declarada, e invalida las firmas y la
-auditoría del Gate 1. No firma ni aprueba nada.
+Qué hace, y nada más:
+- exige que la versión nueva sea semánticamente mayor que `spec_version` y que `requirements.md`
+  declare hoy esa versión anterior;
+- archiva en `historial/<versión anterior>/` la auditoría spec-only y su evidencia (si existen),
+  las firmas y el hash del Gate 1 anterior (`gate1-firmas.yaml`) y el motivo
+  (`cambio-de-version.md`);
+  nunca borra evidencia, y falla si ese destino ya existe;
+- escribe la versión nueva en el encabezado de `requirements.md` y en `spec_version`;
+- borra las condiciones activas del Gate 1: firmas, `requirements_sha256` y `ears_analysis_clean`;
+- regenera el mapa de Features.
+
+No crea firmas, no aprueba el Change Request y no toca `design.md`, `tasks.md` ni artefactos de
+workflows abortados. El análisis de requisitos queda donde está: ya no vale porque el hash de
+`requirements.md` cambia. Después se corrige el contrato, se vuelve a analizar, se audita si se
+quiere y las personas autorizadas ejecutan `sign_gate1`.
+Salida: 0 = abierta, 1 = no se puede abrir, 2 = error de uso.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import re
-import shutil
 import sys
-from pathlib import Path
+import unicodedata
 
+from .auditoria_spec import ARCHIVO as ARCHIVO_AUDITORIA
+from .auditoria_spec import EVIDENCIA
+from .gen_feature_map import MapaError, regenerar
 from .helpers import find_spec, load_yaml, write_yaml
+from .identidad import resolver
 
-_VERSION = re.compile(r"^\d+\.\d+\.\d+$")
-_HEADER = re.compile(r"(\*\*Versi[oó]n\*\*:\s*`)\d+\.\d+\.\d+(`)")
-_ARCHIVABLES = ("auditoria-spec.md", "auditoria-spec-evidencia.md", "auditoria-spec-evidencia.json")
+_SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+_ENCABEZADO = re.compile(r"(\*\*Versi[oó]n\*\*:\s*`)(\d+\.\d+\.\d+)(`)")
+_MAX_MOTIVO = 300
+_FIRMA_VACIA: dict[str, object] = {
+    "client_approved": False,
+    "client_approver": "",
+    "client_approved_at": None,
+    "architect_approved": False,
+    "architect_approver": "",
+    "architect_approved_at": None,
+}
 
 
-def _versiones(version: str) -> tuple[int, int, int]:
-    return tuple(int(part) for part in version.split("."))  # type: ignore[return-value]
+def _version(texto: str) -> tuple[int, int, int] | None:
+    m = _SEMVER.match(texto)
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--feature", required=True)
-    parser.add_argument("--version", required=True, help="nueva versión semántica X.Y.Z")
-    parser.add_argument("--reason", required=True, help="motivo breve del Change Request")
+    parser.add_argument("--version", required=True, help="versión nueva, X.Y.Z")
+    parser.add_argument("--reason", required=True, help="motivo del Change Request")
     args = parser.parse_args()
 
-    if not _VERSION.fullmatch(args.version):
-        print("error: --version debe tener formato X.Y.Z", file=sys.stderr)
-        return 2
-    reason = args.reason.strip()
-    if not reason or "\n" in reason or "\r" in reason or len(reason) > 300:
-        print("error: --reason debe ser una línea de 1 a 300 caracteres", file=sys.stderr)
-        return 2
+    nueva = _version(args.version)
+    motivo = args.reason.strip()
+    if nueva is None:
+        parser.error("--version tiene que ser X.Y.Z")
+    if (
+        not motivo
+        or len(motivo) > _MAX_MOTIVO
+        or any(unicodedata.category(c) == "Cc" for c in motivo)
+    ):
+        parser.error(f"--reason: una línea, de 1 a {_MAX_MOTIVO} caracteres, sin control")
+
     spec = find_spec(args.feature)
     if spec is None:
         print(f"error: no existe la spec de {args.feature}", file=sys.stderr)
@@ -49,61 +79,88 @@ def main() -> int:
     meta_path = spec / "feature-meta.yaml"
     meta = load_yaml(meta_path)
     lifecycle = meta.setdefault("lifecycle", {})
-    old_version = str(lifecycle.get("spec_version", ""))
     if lifecycle.get("status") != "SPECIFYING":
-        print("error: abrir una versión exige que la Feature esté en SPECIFYING", file=sys.stderr)
-        return 1
-    if not _VERSION.fullmatch(old_version) or _versiones(args.version) <= _versiones(old_version):
         print(
-            f"error: la nueva versión {args.version} debe ser mayor que la actual {old_version}",
+            f"error: {args.feature} está en {lifecycle.get('status')}; una versión nueva se abre "
+            "en "
+            "SPECIFYING (antes: set_status --to BLOCKED y --to SPECIFYING)",
             file=sys.stderr,
         )
         return 1
-    requirements = spec / "requirements.md"
-    text = requirements.read_text(encoding="utf-8")
-    if not _HEADER.search(text):
-        print("error: requirements.md no declara una versión en el encabezado", file=sys.stderr)
+    anterior = str(lifecycle.get("spec_version"))
+    previa = _version(anterior)
+    if previa is None or nueva <= previa:
+        print(
+            f"error: la versión nueva ({args.version}) tiene que ser mayor que {anterior}",
+            file=sys.stderr,
+        )
         return 1
-    archive = spec / "historial" / old_version
-    if archive.exists():
-        print(f"error: ya existe el historial de la versión {old_version}; no se sobrescribe", file=sys.stderr)
+    requisitos = spec / "requirements.md"
+    texto = requisitos.read_text(encoding="utf-8")
+    declarada = _ENCABEZADO.search(texto)
+    if declarada is None or declarada.group(2) != anterior:
+        print(
+            f"error: requirements.md declara {declarada.group(2) if declarada else 'ninguna'} y el "
+            f"meta {anterior}: igualalas antes de abrir una versión nueva",
+            file=sys.stderr,
+        )
+        return 1
+    destino = spec / "historial" / anterior
+    if destino.exists():
+        print(
+            f"error: {destino.relative_to(spec)} ya existe: no se pisa evidencia", file=sys.stderr
+        )
         return 1
 
-    archive.mkdir(parents=True)
-    for name in _ARCHIVABLES:
-        source = spec / name
-        if source.exists():
-            shutil.move(str(source), archive / name)
-    (archive / "gate1-signoff.yaml").write_text(
-        "# Firmas invalidadas al abrir una nueva versión de la spec.\n"
-        f"previous_spec_version: {old_version}\n"
-        f"change_request_reason: {reason!r}\n"
-        "gate_1_spec_signoff:\n",
+    identidad = resolver()
+    quien = identidad.para_firma() if identidad else "desconocido"
+    ahora = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    destino.mkdir(parents=True)
+    archivados = []
+    for origen in (
+        spec / ARCHIVO_AUDITORIA,
+        spec / f"{EVIDENCIA}.md",
+        spec / f"{EVIDENCIA}.json",
+    ):
+        if origen.is_file():
+            origen.rename(destino / origen.name)
+            archivados.append(origen.name)
+    write_yaml(
+        destino / "gate1-firmas.yaml",
+        {
+            "spec_version": anterior,
+            "requirements_sha256": lifecycle.get("requirements_sha256", ""),
+            "ears_analysis_clean": bool(lifecycle.get("ears_analysis_clean")),
+            "gate_1_spec_signoff": lifecycle.get("gate_1_spec_signoff") or {},
+        },
+    )
+    (destino / "cambio-de-version.md").write_text(
+        f"# Cambio de versión — {args.feature}\n"
+        f"- **De**: `{anterior}`\n- **A**: `{args.version}`\n"
+        f"- **Abierto**: {ahora} por {quien}\n\n## Motivo\n{motivo}\n",
         encoding="utf-8",
     )
-    # Store the exact prior declaration without retaining it as an active signature.
-    previous = lifecycle.get("gate_1_spec_signoff") or {}
-    with (archive / "gate1-signoff.yaml").open("a", encoding="utf-8") as fh:
-        for key, value in previous.items():
-            fh.write(f"  {key}: {value!r}\n")
 
-    requirements.write_text(_HEADER.sub(rf"\g<1>{args.version}\g<2>", text, count=1), encoding="utf-8")
+    requisitos.write_text(
+        _ENCABEZADO.sub(rf"\g<1>{args.version}\g<3>", texto, count=1), encoding="utf-8"
+    )
     lifecycle["spec_version"] = args.version
-    lifecycle["requirements_sha256"] = ""
     lifecycle["ears_analysis_clean"] = False
-    lifecycle["gate_1_spec_signoff"] = {
-        "client_approved": False,
-        "client_approver": "",
-        "client_approved_at": None,
-        "architect_approved": False,
-        "architect_approver": "",
-        "architect_approved_at": None,
-        "mode": None,
-    }
+    lifecycle["requirements_sha256"] = ""
+    lifecycle["gate_1_spec_signoff"] = dict(_FIRMA_VACIA)
     write_yaml(meta_path, meta)
+    try:
+        regenerar()
+    except MapaError as exc:
+        print(f"error: la versión se abrió pero el mapa no se regeneró: {exc}", file=sys.stderr)
+        return 1
     print(
-        f"[spec-version] {args.feature}: {old_version} → {args.version}; "
-        "firmas y auditoría del Gate 1 invalidadas."
+        f"[spec] {args.feature}: versión {anterior} → {args.version} abierta; archivado en "
+        f"{destino.relative_to(spec)}/ ({', '.join([*archivados, 'gate1-firmas.yaml'])})."
+    )
+    print(
+        "Siguiente paso: corregir el contrato, registrar_analisis y sign_gate1 "
+        "(la auditoría es opcional)."
     )
     return 0
 

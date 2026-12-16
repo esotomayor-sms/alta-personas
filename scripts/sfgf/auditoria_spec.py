@@ -1,4 +1,4 @@
-"""Auditoría spec-only del Gate 1: formato del archivo y regla que aplica `sign_gate1`.
+"""Auditoría spec-only del Gate 1 (opcional): formato del archivo y cómo se evalúa su estado.
 
 La auditoría es una segunda opinión independiente sobre el contrato (`requirements.md` y
 `design.md`) antes de firmarlo. Puede ejecutarla una sesión de Kiro (`kiro`) o el Gatekeeper en modo
@@ -6,9 +6,9 @@ La auditoría es una segunda opinión independiente sobre el contrato (`requirem
 atado al hash de **los dos** archivos del contrato: un cambio posterior en cualquiera lo invalida,
 igual que el análisis de requisitos (`registrar_analisis`).
 
-`sign_gate1` solo da por buena la auditoría si el archivo está al día, no deja hallazgos
-bloqueantes (CRITICAL o HIGH) abiertos y su evidencia (el informe de la sesión o el reporte del
-Gatekeeper) sigue siendo la que se registró.
+La auditoría es informativa: `sign_gate1` y `gate1_report` muestran su estado, pero no la exigen.
+Está en verde si el archivo está al día, no deja hallazgos bloqueantes (CRITICAL o HIGH) abiertos y
+su evidencia (el informe de la sesión o el reporte del Gatekeeper) sigue siendo la que se registró.
 """
 
 from __future__ import annotations
@@ -54,12 +54,12 @@ def contenido_en_commit(commit: str, ruta: Path) -> bytes | None:
 
 
 def estado_auditoria(spec: Path) -> tuple[bool, str]:
-    """¿La auditoría spec-only habilita el Gate 1? Y, si no, por qué."""
+    """¿La auditoría spec-only está en verde? Y, si no, por qué."""
     ruta = spec / ARCHIVO
     if not ruta.is_file():
         return False, (
-            f"falta {ARCHIVO}: registrala con `{COMANDO}` después de auditar el contrato "
-            "(con Kiro o con el Gatekeeper en modo spec-only)"
+            f"no hay {ARCHIVO}: si auditás el contrato (con Kiro o con el Gatekeeper en modo "
+            f"spec-only), registralo con `{COMANDO}`"
         )
     texto = ruta.read_text(encoding="utf-8", errors="replace")
     sha_requisitos = _SHA_REQUISITOS.search(texto)
@@ -82,7 +82,7 @@ def estado_auditoria(spec: Path) -> tuple[bool, str]:
     ) != sha256_de(diseno.read_bytes()):
         return False, (
             "la auditoría es de otra versión del contrato (el hash de requirements.md o de "
-            "design.md cambió): volvé a auditar y registrar"
+            "design.md cambió)"
         )
     archivo_evidencia = spec / evidencia.group(1)
     if not archivo_evidencia.is_file() or (
@@ -90,11 +90,8 @@ def estado_auditoria(spec: Path) -> tuple[bool, str]:
     ):
         return False, (
             f"la evidencia de la auditoría ({evidencia.group(1)}) falta o cambió desde que se "
-            "registró: volvé a registrarla"
+            "registró"
         )
     if int(abiertos.group(1)):
-        return False, (
-            f"la auditoría deja {abiertos.group(1)} hallazgo(s) bloqueante(s) abierto(s): "
-            "corregí el contrato y volvé a auditar"
-        )
+        return False, f"la auditoría deja {abiertos.group(1)} hallazgo(s) bloqueante(s) abierto(s)"
     return True, ""

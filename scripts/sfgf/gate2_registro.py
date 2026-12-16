@@ -14,15 +14,27 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from .helpers import find_spec, load_yaml, repo_root
 
 ARTEFACTO = "gate-report"
+# Copia de cada intento de `gate.yml`, sin overwrite: la evidencia de los incidentes seguidos.
+PREFIJO_INTENTO = "gate-report-intento-"
+# Incidentes seguidos sobre un mismo commit a partir de los cuales ya no conviene reintentar.
+MAX_INCIDENTES_POR_DEFECTO = 3
 WORKFLOW = "gate.yml"
 ARCHIVOS_DEL_REPORTE = ("validation-report.json",)
-ESQUEMAS_ADMITIDOS = frozenset({"1.2"})
+# 1.2: sin clasificación (un auditor caído figura como un REJECTED más). 1.3: el Gatekeeper separa
+# la evaluación formal de un incidente de infraestructura con `evaluation_classification`.
+ESQUEMAS_ADMITIDOS = frozenset({"1.2", "1.3"})
+ESQUEMAS_CON_CLASIFICACION = frozenset({"1.3"})
+FORMAL = "FORMAL_EVALUATION"
+INCIDENTE = "INFRASTRUCTURE_INCIDENT"
+CLASIFICACIONES = (FORMAL, INCIDENTE)
 VEREDICTOS = ("APPROVED", "REJECTED")
 _OBLIGATORIOS = ("schema_version", "feature_id", "evaluated_commit", "timestamp", "mode", "verdict")
 _MAX_CORRIDAS = "30"
@@ -31,6 +43,19 @@ _MAX_MOSTRADOS = 8
 
 class RegistroError(Exception):
     """El resultado del Gate 2 no se puede registrar ni verificar."""
+
+
+class IncidenteDeInfraestructura(RegistroError):
+    """El reporte es un incidente de infraestructura: no es una evaluación formal de la Feature.
+
+    Un auditor obligatorio falló o no cubrió lo que debía. El reporte queda `REJECTED` con su
+    evidencia, pero no se registra ni cuenta un intento: el Gate 2 tiene que volver a correr.
+    `commit` es el commit que evaluó el reporte.
+    """
+
+    def __init__(self, mensaje: str, commit: str = "") -> None:
+        super().__init__(mensaje)
+        self.commit = commit
 
 
 class GhNoDisponible(RegistroError):
@@ -145,7 +170,34 @@ def leer_reporte(contenido: bytes, feature_id: str) -> dict[str, Any]:
         raise RegistroError(
             f"el reporte es de {datos['feature_id']}, no de {feature_id}: no se registra"
         )
+    _exigir_evaluacion_formal(datos)
     return datos
+
+
+def _exigir_evaluacion_formal(datos: dict[str, Any]) -> None:
+    """Un incidente de infraestructura no se registra. Un esquema 1.2 no distingue y vale formal."""
+    if datos["schema_version"] not in ESQUEMAS_CON_CLASIFICACION:
+        return
+    clasificacion = datos.get("evaluation_classification")
+    if clasificacion not in CLASIFICACIONES:
+        raise RegistroError(
+            f"el reporte {datos['schema_version']} no trae una `evaluation_classification` válida "
+            f"({' o '.join(CLASIFICACIONES)}): no se puede saber si es una evaluación formal"
+        )
+    if clasificacion != INCIDENTE:
+        return
+    if datos["verdict"] == "APPROVED":
+        raise RegistroError(
+            f"el reporte es un {INCIDENTE} y dice APPROVED: es incoherente, un incidente es "
+            "siempre REJECTED. No se registra"
+        )
+    raise IncidenteDeInfraestructura(
+        f"el reporte del commit {str(datos['evaluated_commit'])[:12]} es un {INCIDENTE}: un "
+        "auditor falló o no cubrió lo obligatorio. No es una evaluación formal de la Feature, no "
+        "se registra ni cuenta un intento. Volvé a correr el Gate 2 sobre el mismo commit "
+        "(re-run del job de gate.yml)",
+        commit=str(datos["evaluated_commit"]),
+    )
 
 
 def validar_reporte_gate2_aprobado(spec: Path, lifecycle: dict[str, Any], feature_id: str) -> Path:
@@ -297,18 +349,89 @@ def corridas_del_gate(commit: str) -> list[int]:
         raise RegistroError("`gh run list` devolvió algo que no se entiende") from exc
 
 
-def descargar_artefacto(corrida: int, destino: Path) -> Path:
-    """Baja el artefacto `gate-report` de una corrida y devuelve la carpeta con sus archivos."""
+def descargar_artefacto(corrida: int, destino: Path, nombre: str = ARTEFACTO) -> Path:
+    """Baja un artefacto de reporte de una corrida (por defecto `gate-report`)."""
     try:
-        _gh("run", "download", str(corrida), "-n", ARTEFACTO, "-D", str(destino))
+        _gh("run", "download", str(corrida), "-n", nombre, "-D", str(destino))
     except GhNoDisponible:
         raise
     except RegistroError as exc:
         raise RegistroError(
-            f"no se pudo bajar el artefacto {ARTEFACTO} de la corrida {corrida}: {exc}"
+            f"no se pudo bajar el artefacto {nombre} de la corrida {corrida}: {exc}"
         ) from exc
     if not (destino / "validation-report.json").is_file():
         raise RegistroError(
-            f"el artefacto {ARTEFACTO} de la corrida {corrida} no trae validation-report.json"
+            f"el artefacto {nombre} de la corrida {corrida} no trae validation-report.json"
         )
     return destino
+
+
+@dataclass(frozen=True)
+class Racha:
+    """Incidentes de infraestructura seguidos sobre un commit, y por qué terminó el conteo."""
+
+    incidentes: int
+    corte: str = ""  # vacío: llegó al máximo, o el siguiente es una evaluación formal o no hay más
+
+
+def intentos_de_la_corrida(corrida: int) -> list[int]:
+    """Números de los intentos de una corrida que conservan su `gate-report-intento-N`."""
+    salida = _gh("api", f"repos/{{owner}}/{{repo}}/actions/runs/{corrida}/artifacts?per_page=100")
+    try:
+        nombres = [str(a["name"]) for a in json.loads(salida)["artifacts"] if not a.get("expired")]
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise RegistroError("`gh api` devolvió una lista de artefactos que no se entiende") from exc
+    numeros = {
+        int(n[len(PREFIJO_INTENTO) :])
+        for n in nombres
+        if n.startswith(PREFIJO_INTENTO) and n[len(PREFIJO_INTENTO) :].isdigit()
+    }
+    return sorted(numeros)
+
+
+def _es_incidente(corrida: int, intento: int, feature_id: str) -> tuple[bool, str]:
+    """¿El reporte de ese intento es un incidente? Si no se puede leer, devuelve el motivo."""
+    with tempfile.TemporaryDirectory(prefix="sfgf-incidente-") as tmp:
+        try:
+            carpeta = descargar_artefacto(corrida, Path(tmp), f"{PREFIJO_INTENTO}{intento}")
+            leer_reporte((carpeta / "validation-report.json").read_bytes(), feature_id)
+        except IncidenteDeInfraestructura:
+            return True, ""
+        except (RegistroError, OSError) as exc:
+            return (
+                False,
+                f"no se pudo leer el reporte del intento {intento} de la corrida {corrida}: {exc}",
+            )
+    return False, ""
+
+
+def racha_de_incidentes(commit: str, feature_id: str, maximo: int) -> Racha:
+    """Cuenta los incidentes seguidos más recientes de un commit, sin pasar de `maximo`.
+
+    Recorre las corridas del commit (la más reciente primero) y, en cada una, los reportes por
+    intento (el más reciente primero). Se corta en el primer reporte que no sea un incidente (una
+    evaluación formal, o uno que no se puede leer) y ante un hueco: si falta el reporte de un
+    intento (caducó o la corrida murió antes de subirlo), no se cuenta a través de él. Cuenta de
+    menos antes que de más: el freno no tiene que bloquear una corrida legítima.
+    """
+    incidentes = 0
+    for corrida in corridas_del_gate(commit):
+        intentos = intentos_de_la_corrida(corrida)
+        esperado = intentos[-1] if intentos else 0
+        for intento in reversed(intentos):
+            if intento != esperado:
+                return Racha(
+                    incidentes, f"falta el reporte del intento {esperado} de la corrida {corrida}"
+                )
+            esperado -= 1
+            es_incidente, motivo = _es_incidente(corrida, intento, feature_id)
+            if not es_incidente:
+                return Racha(incidentes, motivo)
+            incidentes += 1
+            if incidentes >= maximo:
+                return Racha(incidentes)
+        if esperado > 0:  # el primer intento (o más) de esa corrida ya no está
+            return Racha(
+                incidentes, f"falta el reporte del intento {esperado} de la corrida {corrida}"
+            )
+    return Racha(incidentes)

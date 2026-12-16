@@ -10,17 +10,15 @@ Uso (un rol por corrida, o los dos si la política lo permite):
 
 Quién firma no se escribe: sale de la identidad de quien ejecuta (`GITHUB_ACTOR`, `gh` autenticado
 o, sin verificar, `git config user.name`; ver `identidad.py`). Registra esa identidad y la hora
-(UTC) en `feature-meta.yaml`. La Feature se aprueba cuando están las dos firmas, el análisis de
-requisitos está al día y la auditoría spec-only (`registrar_auditoria_spec`) también: entonces se
-guarda el hash del contrato, se pasa a `SPEC_APPROVED` y se regenera el mapa de Features, que el
-CI exige actualizado.
+(UTC) en `feature-meta.yaml`. La Feature se aprueba cuando están las dos firmas y el análisis de
+requisitos está al día: entonces se guarda el hash del contrato, se pasa a `SPEC_APPROVED` y se
+regenera el mapa de Features, que el CI exige actualizado.
 
 El análisis es el archivo `analisis-requisitos.md` que escribe `registrar_analisis`. Solo vale si
 el hash que contiene es el de `requirements.md` y no quedan hallazgos abiertos: un cambio
 posterior lo invalida.
-La auditoría es el archivo `auditoria-spec.md` que escribe `registrar_auditoria_spec` (Kiro o el
-Gatekeeper). Solo vale si los hashes de `requirements.md` y `design.md` son los de hoy, su evidencia
-no cambió y no quedan hallazgos bloqueantes abiertos.
+La auditoría spec-only es **opcional** y nunca bloquea la firma. Si hay un `auditoria-spec.md`
+(lo escribe `registrar_auditoria_spec`) y no está en verde, se avisa para que quien firma lo sepa.
 
 Antes de escribir nada valida:
 - la Feature está en `SPECIFYING`;
@@ -49,6 +47,7 @@ import sys
 import unicodedata
 from pathlib import Path
 
+from .auditoria_spec import ARCHIVO as ARCHIVO_AUDITORIA
 from .auditoria_spec import estado_auditoria
 from .config import ConfigError, leer_config
 from .contrato import cargar
@@ -278,9 +277,6 @@ def main() -> int:
     faltan = [rol for rol, aprobado, _, _ in _ROLES if not firma.get(aprobado)]
     if not analisis_ok:
         faltan.append(f"análisis de requisitos ({motivo})")
-    auditoria_ok, motivo_auditoria = estado_auditoria(spec)
-    if not auditoria_ok:
-        faltan.append(f"auditoría spec-only ({motivo_auditoria})")
     aprobada = not faltan
     if aprobada:
         lifecycle["requirements_sha256"] = sha256(spec / "requirements.md")
@@ -297,6 +293,12 @@ def main() -> int:
     for rol in firmando:
         print(
             f"[gate1] {args.feature}: firma de {rol} registrada ({firma_de(firma, rol)}, {ahora})"
+        )
+    auditoria_ok, motivo_auditoria = estado_auditoria(spec)
+    if not auditoria_ok and (spec / ARCHIVO_AUDITORIA).is_file():
+        print(
+            f"[gate1] aviso: la auditoría spec-only registrada no está en verde "
+            f"(opcional, no bloquea): {motivo_auditoria}"
         )
     if aprobada:
         print(f"[gate1] {args.feature} → SPEC_APPROVED (versión {declarada}, contrato congelado)")
