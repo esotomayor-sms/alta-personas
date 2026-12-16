@@ -26,6 +26,9 @@ from .auditoria_spec import campo, estado_auditoria
 from .contrato import Contrato, cargar, sin_formato
 from .helpers import find_spec, load_yaml, repo_root
 from .lint_spec import revisar
+from .rondas_auditoria_spec import ARCHIVO as ARCHIVO_RONDAS
+from .rondas_auditoria_spec import RondasError, recomendacion, resumen
+from .rondas_auditoria_spec import cargar as cargar_rondas
 from .sign_gate1 import _estado_analisis
 
 _RAMA_SPEC = re.compile(r"^spec/(FEAT-\d{3})(?:-|$)")
@@ -90,15 +93,28 @@ def _modo(signoff: dict[str, object]) -> str | None:
 def _linea_auditoria(spec: Path) -> str:
     """Estado de la auditoría spec-only, con quién la hizo y qué garantías tiene."""
     ok, motivo = estado_auditoria(spec)
+    if not (spec / ARCHIVO_AUDITORIA).is_file():
+        return "- Auditoría spec-only (opcional): no se registró."
     if not ok:
-        return f"- Auditoría spec-only: **no habilita**: {motivo}."
+        return f"- Auditoría spec-only (opcional): **no está en verde** (no bloquea): {motivo}."
     texto = (spec / ARCHIVO_AUDITORIA).read_text(encoding="utf-8", errors="replace")
     ejecutor = campo(texto, "Ejecutor")
     quien = campo(texto, "Modelo") or campo(texto, "Motor")
     return (
-        f"- Auditoría spec-only: al día (ejecutor `{ejecutor}`, `{quien}`, familia "
+        f"- Auditoría spec-only (opcional): al día (ejecutor `{ejecutor}`, `{quien}`, familia "
         f"`{campo(texto, 'Familia del auditor')}`). Garantías: {campo(texto, 'Garantías')}."
     )
+
+
+def _linea_rondas(spec: Path) -> str | None:
+    """Rondas de la auditoría y qué recomienda el registro; nada si no se llevan rondas."""
+    try:
+        registro = cargar_rondas(spec)
+    except RondasError as exc:
+        return f"- Rondas de auditoría: **{ARCHIVO_RONDAS} ilegible**: {exc}"
+    if registro is None:
+        return None
+    return f"- Rondas de auditoría: {resumen(registro)}. {recomendacion(registro)}"
 
 
 def informe(spec: Path, base: str | None) -> str:
@@ -127,6 +143,8 @@ def informe(spec: Path, base: str | None) -> str:
         "- Análisis de requisitos: " + ("al día." if ok else f"**no habilita**: {motivo}.")
     )
     lineas.append(_linea_auditoria(spec))
+    if (linea_rondas := _linea_rondas(spec)) is not None:
+        lineas.append(linea_rondas)
     lineas.append(f"- Firmas: {_firma(signoff, 'cliente')} · {_firma(signoff, 'arquitecto')}")
     if modo := _modo(signoff):
         lineas.append(modo)

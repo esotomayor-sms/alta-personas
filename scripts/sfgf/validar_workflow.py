@@ -394,6 +394,85 @@ def _validar_modelos(
         r.avisos.append(f"modelId de la receta {por_defecto!r} no está en --modelos")
 
 
+def _validar_receta_delivery(workflow: dict[str, Any], r: Resultado) -> None:
+    """Fija los controles que hacen segura la receta SF-GF, no solo su sintaxis Kiro."""
+    if workflow.get("name") != "sf-gf-feature-delivery":
+        return
+    pasos = workflow.get("steps")
+    if not isinstance(pasos, list):
+        return
+    por_id = {paso.id: paso for paso in _recorrer(pasos, "sequence", (), Resultado())}
+
+    def exigir_texto(id_: str, *fragmentos: str) -> None:
+        paso = por_id.get(id_)
+        texto = str(paso.datos.get("prompt", "")) if paso else ""
+        for fragmento in fragmentos:
+            if fragmento not in texto:
+                r.errores.append(f"{id_}: falta el control {fragmento!r}")
+
+    setup = por_id.get("setup-worktree")
+    if setup is None:
+        r.errores.append("receta delivery: falta setup-worktree")
+    else:
+        exigir_texto("setup-worktree", "archive_workflow_artifacts", "--phase setup")
+
+    diseno = por_id.get("design-consistency-loop")
+    if (
+        diseno is None
+        or diseno.datos.get("maxIterations") != 1
+        or diseno.datos.get("onMaxIterations") != "pause"
+    ):
+        r.errores.append("design-consistency-loop: debe pausar tras una iteración")
+    tdd = por_id.get("tdd-implementation-and-review-loop")
+    if (
+        tdd is None
+        or tdd.datos.get("maxIterations") != 3
+        or tdd.datos.get("onMaxIterations") != "pause"
+    ):
+        r.errores.append("tdd-implementation-and-review-loop: debe pausar tras tres iteraciones")
+    elif isinstance(tdd.datos.get("steps"), list):
+        pasos_tdd = tdd.datos["steps"]
+        ids_tdd = [str(paso.get("id")) for paso in pasos_tdd if isinstance(paso, dict)]
+        try:
+            indice_archivo = ids_tdd.index("archive-before-internal-review")
+            indice_revision = ids_tdd.index("dual-model-internal-reviews")
+        except ValueError:
+            r.errores.append("tdd-implementation-and-review-loop: falta archivo o revisión interna")
+        else:
+            if indice_revision != indice_archivo + 1:
+                r.errores.append(
+                    "tdd-implementation-and-review-loop: debe archivar antes de revisar"
+                )
+        exigir_texto(
+            "archive-before-internal-review", "archive_workflow_artifacts", "--phase before-review"
+        )
+
+    paralelo = por_id.get("dual-model-internal-reviews")
+    if paralelo is None or paralelo.datos.get("joinPolicy") != "all":
+        r.errores.append("dual-model-internal-reviews: joinPolicy debe ser all")
+    for id_, sufijo in (
+        ("review-logic-and-tdd", "review-a.md"),
+        ("review-arch-and-security", "review-b.md"),
+    ):
+        exigir_texto(id_, "validar_informe_revision", sufijo)
+        paso = por_id.get(id_)
+        rutas = (paso.datos.get("artifacts") or {}).values() if paso else []
+        if not any(str(ruta).endswith(sufijo) for ruta in rutas):
+            r.errores.append(f"{id_}: falta ruta canónica {sufijo}")
+    exigir_texto(
+        "aggregate-internal-reviews",
+        "validar_informe_revision",
+        '"verdict": "REVISE"',
+        "No consolides ni declares APPROVED",
+    )
+
+    handoff = por_id.get("commit-and-handoff")
+    if handoff is None:
+        r.errores.append("receta delivery: falta commit-and-handoff")
+    else:
+        exigir_texto("commit-and-handoff", "validar_handoff_gate2", "INDEPENDENT_VALIDATION")
+
+
 def validar(
     workflow: Any, workspace: Path, modelos: set[str] | frozenset[str] = frozenset()
 ) -> Resultado:
@@ -418,6 +497,7 @@ def validar(
     _validar_paradas(nodos, por_id, workspace, r)
     _validar_plantillas(nodos, por_id, {str(k) for k in inputs}, r)
     _validar_modelos(workflow, nodos, set(modelos), r)
+    _validar_receta_delivery(workflow, r)
     return r
 
 

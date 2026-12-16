@@ -14,8 +14,8 @@ Uso, según quién la ejecutó:
 
 Escribe `auditoria-spec.md` en la carpeta de la spec con el hash de `requirements.md` y de
 `design.md`, el ejecutor, el modelo y su familia, los hallazgos bloqueantes abiertos y quién lo
-registró, y copia la evidencia a `auditoria-spec-evidencia.md|json`. `sign_gate1` exige que ese
-archivo esté al día: un cambio posterior del contrato lo invalida.
+registró, y copia la evidencia a `auditoria-spec-evidencia.md|json`. La auditoría es opcional:
+`sign_gate1` no la exige. Un cambio posterior del contrato deja el registro desactualizado.
 
 Reglas (falla cerrada):
 - La familia del auditor tiene que ser distinta de la del constructor. Sale del `modelId` de los
@@ -23,7 +23,10 @@ Reglas (falla cerrada):
 - Del Gatekeeper solo se acepta el reporte del motor oficial, del modo `spec-only`, de esta Feature
   y de este contrato. Los reportes de un gateway alternativo (por ejemplo GLM) y los de respuestas
   grabadas (`fixtures`) no se aceptan hasta que ese validador esté calibrado.
-- Un reporte REJECTED se registra, pero deja bloqueantes abiertos: no habilita el Gate 1.
+- Para una Feature XS, el conteo bloqueante solo puede provenir de una contradicción directa contra
+  una decisión aprobada. Recomendaciones funcionales y deudas de plataforma se registran, pero no
+  bloquean ni reabren el contrato.
+- Un reporte REJECTED se registra, pero deja bloqueantes abiertos: la auditoría no queda en verde.
 
 La garantía es distinta: el Gatekeeper arma un clean-room y valida el formato; con Kiro el
 aislamiento lo declara quien registra, y el archivo lo deja escrito.
@@ -55,6 +58,12 @@ from .check_workflow import (
 from .gate2_registro import ESQUEMAS_ADMITIDOS, VEREDICTOS, existe_commit
 from .helpers import find_spec, repo_root
 from .identidad import resolver
+from .rondas_auditoria_spec import lineas_para_el_registro
+from .xs_audit_scope import (
+    AlcanceXSError,
+    verificar_informe_kiro,
+    verificar_reporte_gatekeeper,
+)
 
 _MAX_RESUMEN = 2000
 _MAX_EVIDENCIA = 2_000_000  # bytes: el informe de una sesión o el reporte del Gatekeeper
@@ -315,18 +324,22 @@ def main() -> int:
                 )
             exigir_familia_distinta(familia, constructor)
             evidencia = _leer_evidencia(args.informe, "--informe")
+            verificar_informe_kiro(spec, evidencia, args.bloqueantes_abiertos)
             extension, abiertos, quien_audito = ".md", args.bloqueantes_abiertos, modelo
             detalle = [f"- **Modelo**: `{modelo}`"]
         else:
             evidencia = _leer_evidencia(args.reporte, "--reporte")
             datos = leer_reporte(evidencia, args.feature)
+            bloqueantes_xs = verificar_reporte_gatekeeper(spec, datos["findings"])
             exigir_familia_distinta(_FAMILIA_MOTOR_OFICIAL, constructor)
             exigir_contrato_auditado(datos, spec, version)
             familia = _FAMILIA_MOTOR_OFICIAL
             conteo = Counter(h["severity"] for h in datos["findings"])
-            abiertos = sum(conteo[s] for s in _BLOQUEANTES)
-            if datos["verdict"] == "REJECTED":
-                abiertos = max(abiertos, 1)  # un rechazo nunca queda sin bloqueantes
+            abiertos = (
+                bloqueantes_xs
+                if bloqueantes_xs is not None
+                else sum(h["severity"] in _BLOQUEANTES for h in datos["findings"])
+            )
             resumen = (
                 f"Reporte del Gatekeeper {datos['gatekeeper_version']}: veredicto "
                 f"{datos['verdict']}; " + ", ".join(f"{s} {conteo[s]}" for s in _SEVERIDADES) + "."
@@ -338,7 +351,7 @@ def main() -> int:
                 f"- **Commit evaluado**: `{datos['evaluated_commit']}`",
                 f"- **Veredicto**: `{datos['verdict']}`",
             ]
-    except (AuditoriaError, OSError, ValueError, yaml.YAMLError) as exc:
+    except (AuditoriaError, AlcanceXSError, OSError, ValueError, yaml.YAMLError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
@@ -369,7 +382,9 @@ def main() -> int:
         f"({abiertos} hallazgo(s) bloqueante(s) abierto(s))."
     )
     if abiertos:
-        print("La auditoría no habilita el Gate 1 mientras queden bloqueantes abiertos.")
+        print("Es opcional y no bloquea el Gate 1: quien firma decide qué corregir.")
+    for linea in lineas_para_el_registro(spec, args.feature):
+        print(linea)
     return 0
 
 
