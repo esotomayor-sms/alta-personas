@@ -50,6 +50,12 @@ sequenceDiagram
 | **Composición** | `src/alta_personas/main.py` | `NEW` | `app = crear_app(Settings.desde_entorno())` | `REQ-01.4` |
 | **Composición** | `src/alta_personas/tables.py` | `MOD` | Importa `tabla_personas` | `REQ-01.2` |
 | **Config** | `pyproject.toml` | `MOD` | Quitar `shared/db.py` de `[tool.coverage.run] omit` (ya tiene lógica) | — |
+| **Tooling** | `scripts/showcase/__init__.py` | `NEW` | Paquete del guion de demostración del Gate 3 (lo importan los tests de `tests/unit/test_showcase.py`) | — |
+| **Tooling** | `scripts/showcase/guion.py` | `NEW` | Pasos del guion de demostración | — |
+| **Tooling** | `scripts/showcase/planilla.py` | `NEW` | Planilla de aceptación de la demostración | — |
+| **Tooling** | `scripts/showcase/registrar_aceptacion.py` | `NEW` | Registro de la aceptación del cliente en `feature-meta.yaml` | — |
+| **CI** | `.github/workflows/gate.yml` | `NEW` | Workflow del Gate 2; `tests/unit/test_showcase.py` verifica que solo corra en CI | — |
+| **Workflow** | `.kiro/workflows/sf-gf-feature-delivery.workflow.yaml` | `NEW` | Receta de entrega; `tests/unit/test_validar_workflow.py` verifica sus barreras fail-closed | — |
 ---
 ## 3. Contratos de Datos, Modelos y APIs
 ### 3.1. Modelos de Dominio y Tipos
