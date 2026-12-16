@@ -31,6 +31,7 @@ def crear_respuesta_error(
     title: str,
     detail: str,
     correlation_id: str,
+    allow: str | None = None,
 ) -> JSONResponse:
     """Crea una respuesta JSON con ProblemDetails."""
     body = ProblemDetails(
@@ -44,7 +45,32 @@ def crear_respuesta_error(
         status_code=status,
         content=body.model_dump(),
         media_type="application/problem+json",
-        headers={"X-Correlation-ID": correlation_id},
+        headers={"X-Correlation-ID": correlation_id, **({"Allow": allow} if allow else {})},
+    )
+
+
+def registrar_error_interno(correlation_id: str, exc: BaseException) -> None:
+    """Registra un error interno solo con la clase de la excepción y el correlation_id.
+
+    Nunca registra el mensaje ni el traceback: pueden traer Datos de la Persona o parámetros SQL.
+    """
+    logger.error(
+        "Error interno",
+        extra={
+            "correlation_id": correlation_id,
+            "exc_class": type(exc).__name__,
+        },
+    )
+
+
+def crear_respuesta_error_interno(correlation_id: str) -> JSONResponse:
+    """ProblemDetails fijo del 500 (design.md §5)."""
+    return crear_respuesta_error(
+        status=500,
+        code="ERROR_INTERNO",
+        title="Error interno.",
+        detail="Error interno.",
+        correlation_id=correlation_id,
     )
 
 
@@ -82,23 +108,13 @@ def registrar_handlers(app: FastAPI) -> None:
             title="Método no permitido.",
             detail="El método no está permitido.",
             correlation_id=correlation_id,
+            allow="POST",
         )
 
     @app.exception_handler(Exception)
     async def handler_500(request: Request, exc: Exception) -> JSONResponse:
+        # Solo se alcanza si la falla ocurre fuera de MiddlewareCorrelacion, que es quien
+        # contiene las excepciones de la petición sin relanzarlas al servidor ASGI.
         correlation_id = getattr(request.state, "correlation_id", "desconocido")
-        # Registrar solo la clase de excepción y correlation_id, sin mensaje
-        logger.error(
-            "Error interno",
-            extra={
-                "correlation_id": correlation_id,
-                "exc_class": type(exc).__name__,
-            },
-        )
-        return crear_respuesta_error(
-            status=500,
-            code="ERROR_INTERNO",
-            title="Error interno.",
-            detail="Error interno.",
-            correlation_id=correlation_id,
-        )
+        registrar_error_interno(correlation_id, exc)
+        return crear_respuesta_error_interno(correlation_id)

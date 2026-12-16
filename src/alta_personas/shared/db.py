@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import MetaData, create_engine
@@ -14,7 +13,6 @@ if TYPE_CHECKING:
 
     from alta_personas.shared.settings import Settings
 
-logger = logging.getLogger("alta_personas")
 
 # Metadata global para todas las tablas
 metadata = MetaData()

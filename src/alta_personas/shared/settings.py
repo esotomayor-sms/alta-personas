@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,8 +20,15 @@ class Settings(BaseSettings):
 
     @classmethod
     def desde_entorno(cls) -> Settings:
-        """Crea la configuración desde las variables de entorno."""
-        return cls()
+        """Crea la configuración desde las variables de entorno.
+
+        Un error de carga se relanza con texto fijo y sin encadenar el original, que puede
+        incluir el valor recibido (security-policies.md §3.5).
+        """
+        try:
+            return cls()
+        except ValidationError:
+            raise ConfiguracionInvalida("Configuración inválida") from None
 
 
 class ConfiguracionInvalida(Exception):

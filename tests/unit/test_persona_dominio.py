@@ -121,7 +121,7 @@ class TestExigirMayoriaDeEdad:
         hoy = date(2024, 6, 20)
         exigir_mayoria_de_edad(nacimiento, hoy)
 
-    @pytest.mark.req("FEAT-000:REQ-01.3")
+    @pytest.mark.req("FEAT-000:REQ-01.5")
     def test_menor_de_18_anos_lanza_error(self) -> None:
         """Una persona de 17 años NO cumple la mayoría de edad."""
         nacimiento = date(2007, 3, 10)
@@ -129,7 +129,7 @@ class TestExigirMayoriaDeEdad:
         with pytest.raises(PersonaMenorDeEdadError):
             exigir_mayoria_de_edad(nacimiento, hoy)
 
-    @pytest.mark.req("FEAT-000:REQ-01.3")
+    @pytest.mark.req("FEAT-000:REQ-01.5")
     def test_17_anos_364_dias_lanza_error(self) -> None:
         """Una persona a un día de cumplir 18 aún es menor."""
         nacimiento = date(2006, 1, 1)
@@ -137,7 +137,7 @@ class TestExigirMayoriaDeEdad:
         with pytest.raises(PersonaMenorDeEdadError):
             exigir_mayoria_de_edad(nacimiento, hoy)
 
-    @pytest.mark.req("FEAT-000:REQ-01.3")
+    @pytest.mark.req("FEAT-000:REQ-01.5")
     def test_fecha_futura_lanza_error(self) -> None:
         """Una fecha de nacimiento futura siempre es menor de edad."""
         nacimiento = date(2030, 1, 1)
@@ -145,7 +145,7 @@ class TestExigirMayoriaDeEdad:
         with pytest.raises(PersonaMenorDeEdadError):
             exigir_mayoria_de_edad(nacimiento, hoy)
 
-    @pytest.mark.req("FEAT-000:REQ-01.3")
+    @pytest.mark.req("FEAT-000:REQ-01.5")
     def test_nacido_29_febrero_cumple_1_marzo(self) -> None:
         """Quien nació el 29 de febrero cumple el 1 de marzo en años no bisiestos."""
         nacimiento = date(2004, 2, 29)  # Año bisiesto
@@ -155,7 +155,7 @@ class TestExigirMayoriaDeEdad:
         # El 1 de marzo de 2022 ya cumplió 18
         exigir_mayoria_de_edad(nacimiento, date(2022, 3, 1))
 
-    @pytest.mark.req("FEAT-000:REQ-01.3")
+    @pytest.mark.req("FEAT-000:REQ-01.5")
     def test_exactamente_18_anos(self) -> None:
         """El día exacto de los 18 años cumple la mayoría de edad."""
         nacimiento = date(2006, 6, 15)

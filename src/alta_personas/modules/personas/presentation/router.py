@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import logging
 import re
 from collections.abc import Generator
 from datetime import date
@@ -19,16 +18,19 @@ from alta_personas.modules.personas.domain.persona import TipoDocumento
 from alta_personas.modules.personas.presentation.schemas import EntradaAltaPersona
 from alta_personas.shared.web.problem import crear_respuesta_error
 
-logger = logging.getLogger("alta_personas")
-
 router = APIRouter(prefix="/personas", tags=["personas"])
 
-# Content-Type debe ser application/json (case-insensitive), máximo 256 bytes
+# Content-Type debe ser application/json (case-insensitive), máximo 256 bytes.
+# Gramática de media type de HTTP (RFC 9110 §8.3.1 y §5.6): token, quoted-string y OWS.
 _MAX_CONTENT_TYPE_LEN = 256
-_RE_MEDIA_TYPE = re.compile(r"^application/json$", re.IGNORECASE)
-
-# El cuerpo real se limita en el middleware y al leer
-_MAX_CUERPO = 8192
+_TCHARS = r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+"
+_QUOTED_STRING = r'"(?:[\t \x21\x23-\x5B\x5D-\x7E\x80-\xFF]|\\[\t \x20-\x7E\x80-\xFF])*"'
+_PARAMETRO = rf"{_TCHARS}=(?:{_TCHARS}|{_QUOTED_STRING})"
+# Cada tramo de OWS tiene un solo lugar posible en la expresión: sin ambigüedad no hay
+# retroceso exponencial (ReDoS) con cadenas de `;` y blancos.
+_RE_CONTENT_TYPE = re.compile(
+    rf"[ \t]*(?P<tipo>{_TCHARS})/(?P<subtipo>{_TCHARS})[ \t]*(?:;[ \t]*(?:{_PARAMETRO}[ \t]*)?)*"
+)
 
 
 def _validar_content_type(content_type: str | None, correlation_id: str) -> JSONResponse | None:
@@ -55,13 +57,12 @@ def _validar_content_type(content_type: str | None, correlation_id: str) -> JSON
             correlation_id=correlation_id,
         )
 
-    # CR-03: Validar sintaxis completa de Content-Type
-    # Separar media type de parámetros
-    parts = content_type.split(";", 1)
-    media_type = parts[0].strip()
-
-    # Debe ser application/json (case-insensitive)
-    if not _RE_MEDIA_TYPE.fullmatch(media_type):
+    # Sintaxis completa del media type; los parámetros válidos se ignoran (requirements.md §1.1)
+    coincidencia = _RE_CONTENT_TYPE.fullmatch(content_type)
+    if coincidencia is None or (
+        coincidencia["tipo"].lower(),
+        coincidencia["subtipo"].lower(),
+    ) != ("application", "json"):
         return crear_respuesta_error(
             status=422,
             code="ENTRADA_INVALIDA",
@@ -69,29 +70,6 @@ def _validar_content_type(content_type: str | None, correlation_id: str) -> JSON
             detail="La entrada no es válida.",
             correlation_id=correlation_id,
         )
-
-    # CR-03: Validar parámetros si existen
-    if len(parts) > 1:
-        params_part = parts[1].strip()
-        # Los parámetros deben tener formato name=value
-        # Permitir charset=utf-8 y otros parámetros válidos
-        if params_part:
-            # Validar cada parámetro
-            # CR-03: RFC 7230 token = 1*tchar (alphanum / !#$%&'*+-.^_`|~)
-            tchar = r"[a-zA-Z0-9!#$%&'*+\-.^_`|~]"
-            param_ptn = re.compile(f"^{tchar}+={tchar}+$")
-            # Dividir por ; para múltiples parámetros
-            param_strs = [p.strip() for p in params_part.split(";") if p.strip()]
-            for param_str in param_strs:
-                # Verificar que es un parámetro válido (name=value)
-                if not param_ptn.fullmatch(param_str):
-                    return crear_respuesta_error(
-                        status=422,
-                        code="ENTRADA_INVALIDA",
-                        title="Entrada inválida.",
-                        detail="La entrada no es válida.",
-                        correlation_id=correlation_id,
-                    )
 
     return None
 
@@ -119,8 +97,34 @@ def _parsear_json_sin_duplicados(body: bytes) -> dict[str, Any]:
             resultado[clave] = valor
         return resultado
 
-    data: dict[str, Any] = json.loads(body_str, object_pairs_hook=detectar_duplicados)
+    try:
+        data: dict[str, Any] = json.loads(body_str, object_pairs_hook=detectar_duplicados)
+    except RecursionError:
+        # Anidamiento que excede el límite del intérprete: no es una Entrada de Alta.
+        raise ValueError("JSON demasiado anidado") from None
+    if _contiene_surrogate_suelto(data):
+        raise ValueError("JSON con surrogates sueltos") from None
     return data
+
+
+def _contiene_surrogate_suelto(valor: Any) -> bool:
+    """Indica si alguna clave o string tiene un surrogate sin pareja (`\\ud800`).
+
+    Un JSON así no es interoperable (RFC 8259 §8.2, RFC 7493 §2.1) y no se puede guardar como
+    UTF-8. Recorre la estructura sin recursión: el cuerpo puede venir muy anidado.
+    """
+    pendientes = [valor]
+    while pendientes:
+        actual = pendientes.pop()
+        if isinstance(actual, str):
+            if any("\ud800" <= caracter <= "\udfff" for caracter in actual):
+                return True
+        elif isinstance(actual, dict):
+            pendientes.extend(actual.keys())
+            pendientes.extend(actual.values())
+        elif isinstance(actual, list):
+            pendientes.extend(actual)
+    return False
 
 
 @router.post("")
@@ -150,15 +154,7 @@ async def alta_persona(
     # Leer y parsear body
     body = await request.body()
 
-    # CR-02: Verificar tamaño real del cuerpo (sin confiar en Content-Length)
-    if len(body) > _MAX_CUERPO:
-        return crear_respuesta_error(
-            status=413,
-            code="CUERPO_DEMASIADO_GRANDE",
-            title="Cuerpo demasiado grande.",
-            detail="El cuerpo excede el tamaño permitido.",
-            correlation_id=correlation_id,
-        )
+    # El límite real de 8.192 bytes lo aplica MiddlewareCorrelacion antes de enrutar.
 
     try:
         datos_json = _parsear_json_sin_duplicados(body)

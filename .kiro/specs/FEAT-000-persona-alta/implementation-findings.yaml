@@ -1275,3 +1275,273 @@ findings:
   destination: Feature posterior o Change Request, según decida el responsable del ciclo
   recorded_at: '2026-12-16T18:19:01Z'
   closure_criterion: Un test que reproduzca AGY-SEC-002 pasa tras la corrección y el Gate 2 siguiente no lo reporta.
+- id: GATE2-ATTEMPT5-GK-TRACE-001
+  origin: gate2
+  severity: CRITICAL
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[GK-TRACE-001]
+  affected_requirement: REQ-01.1
+  disposition: CORREGIDO
+  decision: 'Derivado de GATE2-ATTEMPT5-AGY-FUNC-001: REQ-01.1 deja de estar PARTIAL al aceptar parámetros quoted-string.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestContentTypeConQuotedString; uv run pytest --hypothesis-profile=gate
+    --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-GK-TRACE-002
+  origin: gate2
+  severity: CRITICAL
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[GK-TRACE-002]
+  affected_requirement: REQ-01.5
+  disposition: CORREGIDO
+  decision: 'Derivado de GATE2-ATTEMPT5-AGY-FUNC-002: REQ-01.5 deja de estar PARTIAL con los tests de precedencia frente a
+    un duplicado.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestPrecedenciaConDuplicado; uv run pytest --hypothesis-profile=gate
+    --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-FUNC-001
+  origin: gate2
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-FUNC-001]
+  affected_requirement: REQ-01.1
+  disposition: CORREGIDO
+  decision: _validar_content_type usa la gramática de media type de RFC 9110 (token, quoted-string con quoted-pair y OWS)
+    sin retroceso exponencial; application/json se compara sin mayúsculas y los parámetros válidos se ignoran.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestContentTypeConQuotedString, ::TestContentTypeSinRetrocesoExponencial;
+    uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-FUNC-002
+  origin: gate2
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-FUNC-002]
+  affected_requirement: REQ-01.5
+  disposition: CORREGIDO
+  decision: 'Tests de integración: menor de edad con Documento ya registrado y Entrada inválida con Documento ya registrado
+    responden 422 ENTRADA_INVALIDA y la fila original queda intacta.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestPrecedenciaConDuplicado; uv run pytest --hypothesis-profile=gate
+    --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-FUNC-003
+  origin: gate2
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-FUNC-003]
+  affected_requirement: REQ-01.8
+  disposition: CORREGIDO
+  decision: 'Tests de arranque: AP_DATABASE_URL con otro esquema, con credenciales o mal formada falla con ConfiguracionInvalida
+    de texto fijo, sin causa encadenada y sin el valor en los logs.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestErrorDeArranqueSinValores; uv run pytest --hypothesis-profile=gate
+    --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-FUNC-004
+  origin: gate2
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-FUNC-004]
+  affected_requirement: REQ-01.10
+  disposition: CORREGIDO
+  decision: '405 y 413 emiten Allow: POST (design.md §3.2); el test de 405 verifica cuerpo, encabezados y logs con marcadores
+    en query y encabezados.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::Test405Y413ConAllow; uv run pytest --hypothesis-profile=gate
+    --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-QUAL-001
+  origin: gate2
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-QUAL-001]
+  affected_requirement: testing-tdd.md §4.2
+  disposition: CORREGIDO
+  decision: 'Mismo cierre que GATE2-ATTEMPT5-AGY-FUNC-003: crear_engine y Settings.desde_entorno quedan probados sin exponer
+    el valor.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestErrorDeArranqueSinValores; uv run pytest --hypothesis-profile=gate
+    --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-QUAL-002
+  origin: gate2
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-QUAL-002]
+  affected_requirement: structure.md §3
+  disposition: CORREGIDO
+  decision: Se quitó el chequeo de tamaño duplicado e inalcanzable del router (el límite lo aplica MiddlewareCorrelacion)
+    y los logger sin uso de router.py y shared/db.py.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: src/alta_personas/modules/personas/presentation/router.py; uv run pytest --hypothesis-profile=gate --cov=src
+    --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-QUAL-003
+  origin: gate2
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-QUAL-003]
+  affected_requirement: testing-tdd.md §4.1
+  disposition: CORREGIDO
+  decision: Marcas @pytest.mark.req alineadas con la numeración vigente en test_alta_persona_servicio.py y test_persona_dominio.py,
+    y agregadas en los tests sin marca de test_persona_alta_api.py.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/unit, tests/integration/test_persona_alta_api.py; uv run pytest --hypothesis-profile=gate --cov=src
+    --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-SEC-001
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-SEC-001]
+  affected_requirement: security-policies.md#sec-pii-redaction
+  disposition: CORREGIDO
+  decision: 'MiddlewareCorrelacion contiene la excepción: registra solo la clase y el correlation_id (registrar_error_interno),
+    responde el ProblemDetails 500 y no la relanza hacia ServerErrorMiddleware ni Uvicorn.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestErrorInternoNoLlegaAlServidorASGI; tests/integration/test_asgi_operational.py::test_500_bajo_uvicorn_no_registra_traceback_ni_mensaje;
+    uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-SEC-002
+  origin: gate2
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-SEC-002]
+  affected_requirement: security-policies.md#sec-input-validation
+  disposition: CORREGIDO
+  decision: _parsear_json_sin_duplicados convierte RecursionError en Entrada inválida (422).
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestRecursionDelParser, ::TestJSONNoInteroperable; uv run
+    pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-SEC-003
+  origin: gate2
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-SEC-003]
+  affected_requirement: security-policies.md#sec-input-validation
+  disposition: CORREGIDO
+  decision: Un JSON con surrogates sueltos en claves o strings es Entrada inválida (422), revisado sin recursión; los pares
+    válidos se aceptan.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestJSONNoInteroperable; uv run pytest --hypothesis-profile=gate
+    --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-SEC-004
+  origin: gate2
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-SEC-004]
+  affected_requirement: security-policies.md#sec-startup-errors
+  disposition: CORREGIDO
+  decision: Settings.desde_entorno relanza ValidationError como ConfiguracionInvalida de texto fijo con from None.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestErrorDeArranqueSinValores::test_desde_entorno_relanza_sin_valor;
+    uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'

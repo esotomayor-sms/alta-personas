@@ -91,7 +91,7 @@ class TestAltaPersona:
         assert resultado.fecha_nacimiento == date(1990, 5, 17)
         assert resultado.email == "juan@test.com"
 
-    @pytest.mark.req("FEAT-000:REQ-01.3")
+    @pytest.mark.req("FEAT-000:REQ-01.5")
     def test_alta_persona_menor_de_edad_lanza_error(
         self,
         clock_fijo: ClockFijo,
@@ -137,7 +137,7 @@ class TestAltaPersona:
         with pytest.raises(DocumentoDuplicadoError):
             servicio.ejecutar(datos_duplicados)
 
-    @pytest.mark.req("FEAT-000:REQ-01.4")
+    @pytest.mark.req("FEAT-000:REQ-01.1")
     @pytest.mark.req("FEAT-000:REQ-01.12")
     def test_alta_persona_confirma_una_sola_vez(
         self,
@@ -154,7 +154,7 @@ class TestAltaPersona:
 
         assert repositorio_spy.confirmar.call_count == 1
 
-    @pytest.mark.req("FEAT-000:REQ-01.4")
+    @pytest.mark.req("FEAT-000:REQ-01.12")
     def test_alta_persona_error_revierte(
         self,
         clock_fijo: ClockFijo,

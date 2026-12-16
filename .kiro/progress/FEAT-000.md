@@ -27,18 +27,19 @@ updated_by: "wf-coder"
 <!-- sfgf:generated:start -->
 - **Estado**: `AGENT_BUILDING`
 - **Tareas**: 0/9 tareas
-- **Último commit**: `8978e46`
+- **Último commit**: `2c27f4b`
 - **Tests**: sin ejecución reciente
-- **Gate 2**: intento 4 — `REJECTED`
-- **Actualizado**: 2026-12-16T18:20:06+00:00
+- **Gate 2**: intento 5 — `REJECTED`
+- **Actualizado**: 2026-12-16T20:11:10+00:00
 <!-- sfgf:generated:end -->
 
 
 
 
 
+
 ## 2. Próximo paso
-Intento 4 registrado (`REJECTED`, extensión finita a 5 intentos) y remediado en una vuelta: 13 HIGH de los grupos A y B corregidos solo en `tests/`, 4 del grupo C cubiertos por el Gatekeeper 0.4.7+ y 7 MEDIUM/LOW diferidos (`GATE2-ATTEMPT4-*`). Falta la autorización del responsable para el único push, que inicia el intento 5 (el último: un `REJECTED` deja la Feature en `BLOCKED`).
+Intento 5 registrado (`REJECTED`: 2 CRITICAL de trazabilidad y 1 HIGH de seguridad) con extensión finita a 6 intentos (opción 1, con permiso para tocar `src/`). Los 13 hallazgos `GATE2-ATTEMPT5-*` están corregidos con un test que falla con el `src/` anterior. Falta la autorización para el único push, que inicia el intento 6 (el último de la extensión).
 ## 3. Decisiones tomadas
 > Decisiones de implementación no explícitas en `design.md`. Se pasan a `design.md` al cerrar la Feature.
 
@@ -84,6 +85,7 @@ Intento 4 registrado (`REJECTED`, extensión finita a 5 intentos) y remediado en
 ## 7. Bitácora (últimas 10 entradas)
 | Fecha y hora (UTC) | Wave | Autor | Entrada |
 | :---: | :---: | :--- | :--- |
+| 2026-12-16T20:15:00Z | Remediación Gate 2 | Kiro | Intento 5 remediado en una vuelta: el middleware contiene el 500 sin relanzarlo a Uvicorn, Content-Type según RFC 9110 (quoted-string, sin ReDoS), JSON con surrogates sueltos o recursión excesiva es 422, Allow: POST en 405/413, `desde_entorno` con `from None`, tests de precedencia y de arranque, marcas de trazabilidad. 182 tests, 96,09 % con perfil gate; bandit, semgrep, gitleaks y controles SF-GF en verde. |
 | 2026-12-16T18:30:00Z | Remediación Gate 2 | Kiro | Registrado el intento 4 con `--max-attempts 5`, cherry-pick del mapa de impacto (grupo D) y corregidos en una vuelta los 13 HIGH: estrategias PBT de PROP-01, 02, 04 y 05 al dominio de design.md §4 y aserciones exactas en los tests de 500, lifespan, 404 y reversión (verificadas con mutantes). Sin cambios en `src/` ni en el contrato. 147 tests, 95,37 % con perfil gate; handoff, freeze, metas, mapa, lint_spec y lint_tests en verde. |
 | 2026-12-13T03:39:12Z | Handoff Gate 2 | Kiro | Aprobada la revisión semántica. Pasaron ambas matrices FEAT-001/FEAT-002, controles de gobernanza y seguridad, Gitleaks con checksum, `check_freeze` y `validar_handoff_gate2`. La rama queda preparada para el push autorizado que inicia solo el intento 2 de CI; sin resultado Gate 2/Gate 3 local. |
 | 2026-12-13T00:05:00Z | FEAT-002 | Kiro | Reconstruida la evidencia PBT PROP-01 a PROP-05 sobre `crear_app` real, registrados los hallazgos formales críticos/altos y añadida la supresión Gitleaks por fingerprint exacto del falso positivo archivado. Verificaciones locales completas aprobadas; variable no secreta configurada y título del PR corregido. Sin push ni Gate 2/Gate 3 local. |
@@ -93,4 +95,3 @@ Intento 4 registrado (`REJECTED`, extensión finita a 5 intentos) y remediado en
 | 2026-12-12T03:20:00Z | 4 | Kiro | PBTs implementados: PROP-01 a PROP-05 con Hypothesis. 56 tests pasan, 86.80% cobertura. Commit b0ca0ae. |
 | 2026-12-12T03:05:00Z | 4 | Kiro | Wave 4 completada: tests de integración (12/12 pasan), cobertura 87%, ruff y mypy pasan. Feature lista para Gate 2. |
 | 2026-12-12T02:40:00Z | 3 | Kiro | Wave 3 completada: implementación de AltaPersona, RepositorioPersonasSQL y router. Tests unitarios de servicio pasan (7/7). |
-| 2026-12-12T02:22:00Z | 1 | Kiro | Wave 1 completada: kernel, dominio, puertos, DTOs, esquemas, router stub, tabla, repositorio stub, settings, db, middleware, handlers, wiring, app.py y main.py. |

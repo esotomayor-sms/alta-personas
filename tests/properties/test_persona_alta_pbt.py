@@ -676,7 +676,7 @@ def _mutaciones_invalidas() -> st.SearchStrategy[tuple[str, Any]]:
                 st.floats(allow_nan=False, allow_infinity=False),
             ),
         ),
-        st.tuples(st.just("no_json"), st.sampled_from(["texto", "truncado", "utf16"])),
+        st.tuples(st.just("no_json"), st.sampled_from(["texto", "truncado", "utf16", "anidado"])),
         st.just(("content_type_ausente", None)),
         st.tuples(st.just("content_type"), content_type_invalido),
         st.tuples(st.just("query"), st.tuples(st.booleans(), parametro_query)),
@@ -846,6 +846,7 @@ def _solicitud_invalida(
             "texto": f"no-json-{marcador}".encode(),
             "truncado": _json_bytes(payload)[:-1],
             "utf16": json.dumps(payload, ensure_ascii=False).encode("utf-16"),
+            "anidado": ("[" * 3000 + json.dumps(marcador) + "]" * 3000).encode(),
         }
         return url, cuerpos[valor], headers, transmitir_sin_longitud
     elif familia == "content_type_ausente":
@@ -911,6 +912,8 @@ class TestProp04RechazoSinMutacion:
     @example(marcador="MRK-EJEMPLO-SURROGATE", mutacion=("texto", ("nombre", "Ana\ud800")))
     @example(marcador="MRK-EJEMPLO-FECHA", mutacion=("fecha", "1990-01-01\n"))
     @example(marcador="MRK-EJEMPLO-EMAIL", mutacion=("email", "a b@c"))
+    @example(marcador="MRK-EJEMPLO-SURROGATE-EMAIL", mutacion=("email", "\ud800@example.test"))
+    @example(marcador="MRK-EJEMPLO-ANIDADO", mutacion=("no_json", "anidado"))
     @pytest.mark.asyncio
     async def test_familias_invalidas_no_mutan_ni_reflejan(
         self, marcador: str, mutacion: tuple[str, Any]

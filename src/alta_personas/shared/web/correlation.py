@@ -9,7 +9,11 @@ from typing import Any
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from alta_personas.shared.web.problem import crear_respuesta_error
+from alta_personas.shared.web.problem import (
+    crear_respuesta_error,
+    crear_respuesta_error_interno,
+    registrar_error_interno,
+)
 
 logger = logging.getLogger("alta_personas")
 
@@ -67,9 +71,15 @@ class MiddlewareCorrelacion:
 
         try:
             await self.app(scope, receive_replay, send_con_correlacion)
-        except Exception:
+        except Exception as exc:
+            # Starlette relanza toda excepción después de su handler 500 para que el servidor
+            # la registre con traceback (Uvicorn lo hace en `uvicorn.error`). Se contiene acá:
+            # se registra solo la clase y el correlation_id y no se relanza.
+            registrar_error_interno(correlation_id, exc)
+            if response_status is None:
+                respuesta = crear_respuesta_error_interno(correlation_id)
+                await respuesta(scope, receive_replay, send_con_correlacion)
             self._registrar(scope, 500, inicio, correlation_id)
-            raise
         else:
             self._registrar(scope, response_status or 500, inicio, correlation_id)
 
@@ -87,6 +97,7 @@ class MiddlewareCorrelacion:
             title="Cuerpo demasiado grande.",
             detail="El cuerpo excede el tamaño permitido.",
             correlation_id=correlation_id,
+            allow="POST",
         )
         await response(scope, receive, send)
 

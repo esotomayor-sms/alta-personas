@@ -345,6 +345,7 @@ class TestAltaPersonaAPI:
         data = response.json()
         assert data["code"] == "ENTRADA_INVALIDA"
 
+    @pytest.mark.req("FEAT-000:REQ-01.9")
     @pytest.mark.asyncio
     async def test_404_en_personas_slash(self, client: AsyncClient) -> None:
         """La ruta /personas/ responde 404."""
@@ -354,6 +355,7 @@ class TestAltaPersonaAPI:
         assert data["code"] == "RECURSO_NO_ENCONTRADO"
         assert "X-Correlation-ID" in response.headers
 
+    @pytest.mark.req("FEAT-000:REQ-01.9")
     @pytest.mark.asyncio
     async def test_405_en_get_personas(self, client: AsyncClient) -> None:
         """GET /personas responde 405."""
@@ -363,6 +365,7 @@ class TestAltaPersonaAPI:
         assert data["code"] == "METODO_NO_PERMITIDO"
         assert "X-Correlation-ID" in response.headers
 
+    @pytest.mark.req("FEAT-000:REQ-01.10")
     @pytest.mark.asyncio
     async def test_correlation_id_en_respuesta(self, client: AsyncClient) -> None:
         """Cada respuesta tiene un correlation_id."""
@@ -403,6 +406,7 @@ class TestAltaPersonaAPI:
         data = response.json()
         assert data["email"] is None
 
+    @pytest.mark.req("FEAT-000:REQ-01.1")
     @pytest.mark.asyncio
     async def test_pasaporte_valido(self, client: AsyncClient) -> None:
         """Un pasaporte válido se acepta."""
@@ -542,6 +546,7 @@ class TestLimiteCuerpo:
 class TestCorrelacionPeticiones:
     """Tests para el identificador de correlación."""
 
+    @pytest.mark.req("FEAT-000:REQ-01.10")
     @pytest.mark.asyncio
     async def test_dos_peticiones_correlation_id_distintos(self, app) -> None:
         """Dos peticiones reciben correlation IDs distintos."""
@@ -575,6 +580,7 @@ class TestCorrelacionPeticiones:
             assert cid2 is not None
             assert cid1 != cid2
 
+    @pytest.mark.req("FEAT-000:REQ-01.10")
     @pytest.mark.asyncio
     async def test_correlation_id_ignora_enviado(self, app) -> None:
         """El correlation ID enviado se ignora y se genera uno nuevo."""
@@ -602,6 +608,7 @@ class TestCorrelacionPeticiones:
 class TestAppFactory:
     """Tests para la fábrica de la aplicación (CR-08)."""
 
+    @pytest.mark.req("FEAT-000:REQ-01.1")
     def test_crear_app_sin_args_crea_app(self) -> None:
         """crear_app sin argumentos crea una aplicación."""
         from alta_personas.app import crear_app
@@ -610,6 +617,7 @@ class TestAppFactory:
         assert app is not None
         assert app.title == "alta-personas"
 
+    @pytest.mark.req("FEAT-000:REQ-01.1")
     def test_crear_app_con_settings_crea_app(self) -> None:
         """crear_app con settings crea una aplicación."""
         from alta_personas.app import crear_app
@@ -621,6 +629,7 @@ class TestAppFactory:
         assert hasattr(app.state, "sessionmaker")
         assert hasattr(app.state, "clock")
 
+    @pytest.mark.req("FEAT-000:REQ-01.1")
     @pytest.mark.asyncio
     async def test_crear_app_lifespan_crea_tablas(self) -> None:
         """El lifespan de crear_app crea las tablas."""
