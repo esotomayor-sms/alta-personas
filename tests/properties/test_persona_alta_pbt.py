@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import secrets
 import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -184,8 +185,13 @@ def _hoy() -> st.SearchStrategy[datetime]:
 
 
 def _marcador() -> st.SearchStrategy[str]:
-    """M = "MRK" + token_hex(8), generado por Hypothesis para que sea reproducible."""
-    return st.binary(min_size=8, max_size=8).map(lambda valor: f"MRK{valor.hex()}")
+    """M = "MRK" + secrets.token_hex(8) (design.md §4).
+
+    No lo genera Hypothesis a propósito: sus bytes tienden a ceros y un marcador como
+    `MRK0000000000000001` contiene Documentos generados como `000000`, lo que haría que el
+    test confundiera una coincidencia con una fuga.
+    """
+    return st.builds(lambda _: f"MRK{secrets.token_hex(8)}", st.just(None))
 
 
 @st.composite
@@ -729,12 +735,36 @@ def _contiene_valor(valor: Any, contenido: Any) -> bool:
     return False
 
 
+# Textos fijos de design.md §5: su igualdad con un valor enviado no es reflejo.
+_PROBLEMAS_FIJOS = {
+    422: {
+        "type": "about:blank",
+        "title": "Entrada inválida.",
+        "status": 422,
+        "detail": "La entrada no es válida.",
+        "code": "ENTRADA_INVALIDA",
+    },
+    413: {
+        "type": "about:blank",
+        "title": "Cuerpo demasiado grande.",
+        "status": 413,
+        "detail": "El cuerpo excede el tamaño permitido.",
+        "code": "CUERPO_DEMASIADO_GRANDE",
+    },
+}
+
+
 def _assert_no_refleja_valores(response: Any, valores: tuple[Any, ...]) -> None:
     contenido = response.json()
+    # El cuerpo es exactamente el ProblemDetails fijo más el correlation_id generado.
+    assert {k: v for k, v in contenido.items() if k != "correlation_id"} == _PROBLEMAS_FIJOS[
+        response.status_code
+    ]
+    variable = {"correlation_id": contenido["correlation_id"]}
     for valor in valores:
-        assert not _contiene_valor(valor, contenido)
+        assert not _contiene_valor(valor, variable)
         for hoja in _valores_hoja(valor):
-            assert not _contiene_valor(hoja, contenido)
+            assert not _contiene_valor(hoja, variable)
             if isinstance(hoja, str) and hoja:
                 assert all(
                     hoja != encabezado
@@ -1001,6 +1031,10 @@ class TestProp05DatosPersonalesFueraLogs:
             nacimiento_menor.isoformat(),
             marcador,
         )
+        solicitud_invalida = _solicitud_invalida(marcador, mutacion, marcador_query, base=payload)
+        # El cliente httpx del test registra la URL que envía. Un texto de query generado que
+        # contiene por azar un Dato de la Persona (p. ej. "000000") no es una fuga del Sistema.
+        assume(all(valor not in solicitud_invalida[0] for valor in datos_persona))
         raiz = logging.getLogger()
         nivel_anterior = raiz.level
         captura = _CapturaRaiz()
@@ -1021,9 +1055,7 @@ class TestProp05DatosPersonalesFueraLogs:
                         persona["email"],
                     ),
                 )
-                invalido = await _enviar_solicitud(
-                    client, _solicitud_invalida(marcador, mutacion, marcador_query, base=payload)
-                )
+                invalido = await _enviar_solicitud(client, solicitud_invalida)
                 sobredimensionado = await _enviar_solicitud(
                     client,
                     _solicitud_invalida(marcador, ("413_falso", (0, 8193)), base=payload),
