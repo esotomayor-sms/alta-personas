@@ -1,9 +1,9 @@
 # Análisis de requisitos — FEAT-000
-- **Versión analizada**: `1.0.0`
-- **requirements_sha256**: `df067596c497aace4f727551ac48dd6c68b3c505acb8e21fe8232aad1e20f8c7`
-- **Fuente**: Analyze Requirements (Kiro), sobre una copia temporal con encabezados en inglés (el analizador rechaza el formato de SF-GF)
+- **Versión analizada**: `1.9.0`
+- **requirements_sha256**: `3fc04a683a4d22007b18d540008b13ffbe0b1910ce1345f0331b9064ecfee6c4`
+- **Fuente**: Analyze Requirements reatestiguado por usuario autorizado
 - **Hallazgos abiertos**: 0
-- **Registrado**: 2026-12-11T15:24:05Z por esotomayor-sms
+- **Registrado**: 2026-12-11T23:59:30Z por esotomayor-sms
 
 ## Resumen
-Ronda 4, tras las correcciones de la auditoría spec-only (ronda 3): sin ambigüedades, inconsistencias ni preguntas abiertas.
+Revisión autorizada v1.9.0: estrategias y parser de duplicados especificados.

@@ -1,32 +1,60 @@
-# Informe de auditoría de especificaciones — FEAT-000
+## Declaración de alcance XS
+- **Scope SHA-256**: `92ee02593f04da7dc23bcd4cd586c8313ae71a923f55cb353f3e94f9de90545e`
 
-## Resumen
+## Hallazgos
+- **severidad:** `LOW`
+  **ámbito:** `FUNCIONAL`
+  **cláusulas afectadas:** `REQ-01.5`, `REQ-01.6`
+  **decisión aprobada:** `—`
+  **pasajes incompatibles:** `—`
+  **qué dice el contrato:** La fila de trazabilidad de `PROP-03` la vincula con `REQ-01.1` y `REQ-01.3`, aunque su invariante y estrategia evalúan la frontera de Mayoría de edad, el rechazo `422 ENTRADA_INVALIDA` y la ausencia de filas. La matriz vigente posterior la traza a `REQ-01.5` y `REQ-01.6`. La doble trazabilidad deja inconsistente qué cláusulas verifica la propiedad.
+  **recomendación para Spec Architect:** Decidir si abre un Change Request de trazabilidad que unifique la fila de `PROP-03` con la matriz vigente, sin cambiar el comportamiento funcional cerrado.
 
-No se identificaron hallazgos. Se recorrieron íntegramente `requirements.md`, `design.md`, `checklist-transversal.md` y las seis políticas de `.kiro/steering/`. La ausencia de código y de tests ejecutables no se evaluó como defecto, según el alcance de esta auditoría previa a la implementación.
+- **severidad:** `LOW`
+  **ámbito:** `FUNCIONAL`
+  **cláusulas afectadas:** `REQ-01.5`, `REQ-01.7`
+  **decisión aprobada:** `—`
+  **pasajes incompatibles:** `—`
+  **qué dice el contrato:** La fila de trazabilidad de `PROP-04` la vincula con `REQ-01.3` y `REQ-01.4`, pero su invariante cubre Entradas inválidas, `422 ENTRADA_INVALIDA`, no mutación y no reflexión. La matriz vigente posterior la traza a `REQ-01.5`–`REQ-01.7`. La doble trazabilidad es inconsistente.
+  **recomendación para Spec Architect:** Decidir si abre un Change Request de trazabilidad que alinee la fila de `PROP-04` con las cláusulas que declara verificar, sin alterar el enunciado ni la estrategia de la propiedad.
 
-## Evidencia del recorrido
+- **severidad:** `LOW`
+  **ámbito:** `FUNCIONAL`
+  **cláusulas afectadas:** `REQ-01.8`, `REQ-01.10`
+  **decisión aprobada:** `—`
+  **pasajes incompatibles:** `—`
+  **qué dice el contrato:** La fila de trazabilidad de `PROP-05` la vincula con `REQ-01.4`, `REQ-01.2` y `REQ-01.3`, mientras que su invariante inspecciona la exclusión de Datos de la Persona de logs y de respuestas de error. La matriz vigente posterior la traza a `REQ-01.8`–`REQ-01.10`. La doble trazabilidad es inconsistente.
+  **recomendación para Spec Architect:** Decidir si abre un Change Request de trazabilidad para que la fila de `PROP-05` cite las cláusulas de exclusión de Datos de la Persona que su enunciado y estrategia declaran verificar.
 
-- **Definiciones y alcance — `requirements.md` §1 y §1.1:** la entrada define objeto cerrado, tipos estrictos, límites, blancos, categorías Unicode, formatos, forma canónica del Documento, fecha, email y query desconocida. Define además «Hoy», edad y mayoría de edad con fuente temporal UTC inyectable. Los aspectos no incluidos se excluyen expresamente: autenticación/autorización por objeto, idempotencia, máximo de cuerpo, concurrencia de Altas iguales, `Location` y medición de rendimiento.
-- **EARS — `requirements.md` §2:** `REQ-01.1` cubre el Alta válida con Documento nuevo y su resultado observable; `REQ-01.2` cubre el duplicado; `REQ-01.3` el rechazo de entrada; y `REQ-01.4` la no exposición de Datos de la Persona. Los disparadores no se solapan con respuestas incompatibles: la regla de precedencia de §3 ordena forma, mayoría de edad, duplicado y éxito.
-- **Precedencia por operación — `requirements.md` §3; `design.md` §§3.2 y 5:**
+- **severidad:** `LOW`
+  **ámbito:** `PLATAFORMA`
+  **cláusulas afectadas:** `—`
+  **decisión aprobada:** `—`
+  **pasajes incompatibles:** `—`
+  **qué dice el contrato:** `REQ-01.13` exige deshabilitar access log y telemetría externa, pero la evidencia operacional no delimita el entorno ASGI, el artefacto de despliegue ni la forma reproducible de capturar todos los registros. El manifiesto ya conserva esta limitación como deuda de plataforma.
+  **recomendación para Spec Architect:** Conservar la deuda sin ampliar la Feature XS y decidir su destino en la baseline de plataforma o en una Feature posterior.
 
-  | Regla | Código | Orden para `POST /personas` |
-  |---|---:|---:|
-  | Ruta inexistente / método no admitido | `404` / `405` | 1 |
-  | Cuerpo, `Content-Type` o query inválidos | `422 ENTRADA_INVALIDA` | 2 |
-  | No cumple mayoría de edad | `422 ENTRADA_INVALIDA` | 3 |
-  | Documento ya registrado | `409 DOCUMENTO_DUPLICADO` | 4 |
-  | Alta válida | `201` | 5 |
-  | Falla inesperada de persistencia | `500 ERROR_INTERNO`, sin persistencia | Rama excepcional declarada |
+- **severidad:** `LOW`
+  **ámbito:** `PLATAFORMA`
+  **cláusulas afectadas:** `—`
+  **decisión aprobada:** `—`
+  **pasajes incompatibles:** `—`
+  **qué dice el contrato:** Las garantías de protocolo, despliegue y observabilidad que rodean al Alta no tienen una decisión operacional transversal verificable dentro de esta Feature XS. El manifiesto las declara fuera de la ampliación de `FEAT-000` y las conserva como deuda de plataforma.
+  **recomendación para Spec Architect:** Decidir el destino en el backlog de plataforma, sin usar esta deuda para ampliar ni bloquear el contrato funcional congelado.
 
-  La tabla cubre las combinaciones relevantes de fallas simultáneas. No hay `401`, `403` ni `413` porque el alcance los excluye explícitamente; no hay acceso a objeto porque la Feature no consulta, modifica ni elimina recursos y la autorización está fuera del ensayo.
-- **Errores, seguridad y configuración — `requirements.md` §1.1 y `REQ-01.3`/`REQ-01.4`; `design.md` §§3.1, 3.2 y 5; `security-policies.md` §§2.2, 2.4 y 2.6:** todo error, incluido `404`, `405` y `500`, tiene un único formato ProblemDetails con textos fijos y correlación generada por servidor. Las reglas prohíben reflejar entrada, Datos de la Persona, secretos o mensajes de excepciones; el diseño fija `SecretStr`, `hide_parameters=True`, `echo=False`, y una política de logs sin cuerpo, query ni mensajes de excepción. El límite de cuerpo queda fuera de alcance de forma expresa.
-- **Consistencia y fallas — `requirements.md` §1 y §3; `design.md` §3.1:** las Altas simultáneas del mismo Documento se excluyen de la garantía y de la prueba de carrera. Para el camino secuencial, la restricción `UNIQUE`, el único `commit`, `rollback` ante cualquier excepción y el cierre de sesión dejan definido el resultado de duplicados y fallas de persistencia.
-- **Propiedades — `design.md` §4:** `PROP-01` cubre el Alta y su ida y vuelta; `PROP-02`, la unicidad secuencial mediante modelo; `PROP-03`, la frontera de edad con oráculo independiente; `PROP-04`, todas las familias declaradas de entrada inválida, sin mutación ni reflexión; y `PROP-05`, ausencia de Datos de la Persona en logs y respuestas de error. Cada propiedad cita requisitos EARS. Las estrategias describen los límites, tipos, alfabetos, roles de email, fechas, documentos y zonas temporales que declaran; no presentan un ejemplo aislado como invariante. Las verificaciones unitarias e integración declaradas cubren las cláusulas y resultados que no corresponden a una única propiedad.
-- **Políticas aplicables — `.kiro/steering/product.md`, `security-policies.md`, `structure.md`, `tech.md`, `testing-tdd.md` y `progress-protocol.md`:** el diseño respeta las exclusiones explícitas del ensayo y conserva los controles obligatorios aplicables de validación estricta, SQL parametrizado, ProblemDetails, secretos por entorno, tiempo inyectable y pruebas de propiedades. No se detectó una contradicción observable entre estas políticas y las cláusulas de la Feature.
+## Deudas de plataforma
+- **id:** `DEUDA-XS-01`
+  **tema:** ASGI, access logs y telemetría externa
+  **riesgo:** La evidencia operacional de la plataforma no está delimitada por el contrato XS.
+  **origen:** `REQ-01.13` y auditoría v1.9.0
+  **siguiente destino:** Baseline de plataforma o Feature posterior decidida por el Spec Architect.
 
-## Conclusión y recomendaciones
+- **id:** `DEUDA-XS-02`
+  **tema:** Garantías operacionales de protocolo, despliegue y observabilidad
+  **riesgo:** Requiere una decisión transversal que excede el Alta de Persona.
+  **origen:** Rondas de auditoría Gate 1 v1.2.0 a v1.9.0
+  **siguiente destino:** Backlog de plataforma; no ampliar `FEAT-000`.
 
-La especificación cierra las preguntas de atomicidad, verificabilidad, EARS, precedencia, validación, errores, idempotencia, acceso por objeto, concurrencia, seguridad y definiciones mediante una cláusula, una definición o una exclusión explícita. No se recomienda ningún cambio antes de la firma sobre la base de esta auditoría.
-
-**Totales: CRITICAL 0, HIGH 0, MEDIUM 0, LOW 0.**
+## Resultado
+- **Bloqueantes abiertos:** `0`
+**Total: CRITICAL 0, HIGH 0, MEDIUM 0, LOW 5.**

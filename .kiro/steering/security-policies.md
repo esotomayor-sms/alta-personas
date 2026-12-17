@@ -13,7 +13,7 @@ Este documento define las reglas obligatorias que tanto el motor constructor (**
    - El dueño de un recurso sale siempre del `sub` del token verificado, nunca del body, query o path. Toda consulta y mutación de repositorio filtra por dueño.
    - Un recurso ajeno responde igual que uno inexistente (`404`).
 2. **Validación Estricta de Entradas**:
-   - Todo payload externo (HTTP body, query params, headers, webhooks) debe validarse con esquemas estrictos (Pydantic `extra="forbid"`, longitudes máximas de string, rangos numéricos y listas blancas de enums).
+   - Todo payload externo que la Feature consume como dato de aplicación (HTTP body, query params, headers y webhooks) debe validarse con esquemas estrictos (Pydantic `extra="forbid"`, longitudes máximas de string, rangos numéricos y listas blancas de enums). Los headers no consumidos pueden ignorarse según HTTP si la spec lo declara explícitamente; nunca se reflejan ni se registran.
 3. **Prevención de Inyecciones**:
    - **SQL**: Prohibido interpolar strings (`f"SELECT ... {var}"`) en consultas SQL. Usar exclusivamente parámetros enlazados del ORM/driver.
    - **Shell / OS**: Prohibido invocar `subprocess` con `shell=True` o con entradas de usuario.

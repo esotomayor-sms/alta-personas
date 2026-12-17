@@ -1,0 +1,79 @@
+{
+  "verdict": "REVISE",
+  "findings": [
+    {
+      "number": 1,
+      "id": "DR-06",
+      "severity": "MEDIUM",
+      "state": "Unchanged",
+      "location": "design.md §2 (mapa de impacto) y §4 (tabla de propiedades y trazabilidad); tasks.md Task 2.1, Task 4.1 y nota de trazabilidad v1.3.0",
+      "problem": "La trazabilidad sigue siendo contradictoria. La matriz vigente de design.md asigna PROP-01 a REQ-01.1-.2, PROP-02 a .3-.4, PROP-03 a .5-.6, PROP-04 a .5-.7 y PROP-05 a .8-.10, pero la tabla de propiedades y Task 2.1 conservan vínculos anteriores. Por ejemplo, PROP-03 aún declara REQ-01.1 y REQ-01.3 aunque su invariante comprueba el 422 de entrada inválida y la ausencia de mutación. El mapa de impacto también sólo atribuye muchas piezas a .1-.4. Task 4.1 dice «Todos» pero enumera solamente .1-.4, y la nota de tasks.md omite las marcas requeridas para REQ-01.11, REQ-01.12 y REQ-01.13. Esto impide determinar qué prueba debe llevar cada marca @pytest.mark.req y deja cláusulas sin cobertura trazable.",
+      "concrete_fix": "Hacer que cada tabla, tarea y marca de prueba use una única matriz: PROP-01 -> REQ-01.1-.2; PROP-02 -> .3-.4; PROP-03 -> .5-.6; PROP-04 -> .5-.7; PROP-05 -> .8-.10; fallas de agregar/confirmar -> .11-.12; evidencia operacional -> .13. Corregir los requisitos cubiertos en el mapa de impacto, en Task 2.1 y Task 4.1. Cambiar la nota final para exigir marcas para .1-.13 y especificar que Task 4.3 debe marcar REQ-01.13."
+    },
+    {
+      "number": 2,
+      "id": "DR-07",
+      "severity": "MEDIUM",
+      "state": "Unchanged",
+      "location": "design.md §2 (docs/uvicorn-command.md), §5 y Contrato operacional de logs; tasks.md Task 4.3; pyproject.toml; docs/uvicorn-command.md",
+      "problem": "REQ-01.13 no tiene una ruta reproducible de implementación ni de prueba. El único artefacto de despliegue ejecuta `uvicorn alta_personas.main:app --no-access-log`, pero `uvicorn` no figura en las dependencias de pyproject.toml, por lo que `uv sync` no garantiza que el comando exista. Task 4.3 no nombra un archivo de prueba ni un comando de verificación y el diseño no identifica una configuración canónica que la prueba operacional pueda ejecutar o inspeccionar. Por tanto no queda evidencia repetible de que el servidor ASGI de despliegue desactive access logs y telemetría externa como exige el requisito.",
+      "concrete_fix": "Elegir un único contrato reproducible. Por ejemplo: agregar una dependencia de producción acotada de uvicorn; versionar `uv run uvicorn alta_personas.main:app --no-access-log` como comando canónico; crear `tests/integration/test_operational_logging.py`; y hacer que Task 4.3 ejecute `uv run pytest tests/integration/test_operational_logging.py -q`. Esa prueba debe iniciar o configurar el servidor con el contrato canónico, enviar marcadores en body y query, capturar sus registros y comprobar que no hay access log ni telemetría externa ni marcadores emitidos."
+    },
+    {
+      "number": 3,
+      "id": "DR-05",
+      "severity": "NIT",
+      "state": "Unchanged",
+      "location": "requirements.md encabezado; feature-meta.yaml lifecycle.gate_1_spec_signoff",
+      "problem": "requirements.md continúa mostrando el Gate 1 como `PENDIENTE`, mientras feature-meta.yaml registra las aprobaciones y el estado de la Feature es SPEC_APPROVED. El estado visible de la especificación es inconsistente.",
+      "concrete_fix": "Actualizar el encabezado de requirements.md al estado firmado autoritativo, o reconciliar los metadatos si el Gate 1 realmente sigue pendiente."
+    }
+  ],
+  "previous_findings_recheck": [
+    {
+      "id": "DR-01",
+      "severity": "HIGH",
+      "state": "Closed",
+      "verification": "design.md §3.1 define `RepositorioPersonas.revertir()`, obliga a `AltaPersona.ejecutar` a llamarlo exactamente una vez si fallan `agregar()` o `confirmar()`, y exige `Session.rollback()`. Tasks 1.1 y 2.2 incluyen el puerto y la aserción de fallo de commit."
+    },
+    {
+      "id": "DR-02",
+      "severity": "HIGH",
+      "state": "Closed",
+      "verification": "design.md §3.1 y §4 especifica `StaticPool` y `check_same_thread=False` para `sqlite://`, crea el esquema antes de cada ejemplo, lo elimina y dispone el engine al finalizar. El engine y el sessionmaker compartidos quedan en `app.state`."
+    },
+    {
+      "id": "DR-03",
+      "severity": "MEDIUM",
+      "state": "Closed",
+      "verification": "PROP-05 limita la inspección de configuración a `alta_personas` y `alta_personas.*`, mientras captura los LogRecord emitidos durante cada petición mediante el logger raíz."
+    },
+    {
+      "id": "DR-04",
+      "severity": "MEDIUM",
+      "state": "Closed",
+      "verification": "design.md §3.1 define `obtener_alta_persona(request)`, sesión por request desde `app.state.sessionmaker`, cierre en `finally`, inyección con `Depends`, creación de tablas y disposición del engine."
+    }
+  ],
+  "verified_assumptions": [
+    "Se leyeron completos requirements.md, design.md, tasks.md y los seis documentos de .kiro/steering/.",
+    "La exclusión de autenticación, autorización e idempotencia coincide con product.md y con el diseño; no se introdujo alcance adicional en esos temas.",
+    "El código actual confirma que app.py, shared/db.py y tables.py son scaffolding de Día 0. El diseño los clasifica correctamente como MOD y no depende de helpers ya implementados.",
+    "tests/conftest.py registra los perfiles de Hypothesis dev=50, ci=200 y gate=500, como asume el plan de pruebas.",
+    "La configuración de SQLite en memoria, el límite transaccional, la composición por request y el aislamiento de loggers corregidos en DR-01 a DR-04 están definidos de forma suficiente en el diseño actual."
+  ],
+  "unverified_or_wrong_assumptions": [
+    {
+      "status": "Wrong",
+      "location": "docs/uvicorn-command.md y pyproject.toml",
+      "assumption": "Que el comando documentado de Uvicorn puede ejecutarse en un entorno preparado sólo con `uv sync`.",
+      "verification": "pyproject.toml no declara `uvicorn` ni en dependencias de producción ni de desarrollo."
+    },
+    {
+      "status": "Unverified",
+      "location": "design.md Contrato operacional de logs; tasks.md Task 4.3",
+      "assumption": "Que una prueba operacional verificará el comando ASGI canónico y la telemetría externa deshabilitada.",
+      "verification": "No se define archivo de prueba, comando de ejecución ni objeto o proceso de configuración canónico para producir esa evidencia."
+    }
+  ]
+}

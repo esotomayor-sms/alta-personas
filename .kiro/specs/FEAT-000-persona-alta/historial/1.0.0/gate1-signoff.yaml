@@ -1,0 +1,13 @@
+# Firmas invalidadas al abrir una nueva versión de la spec.
+previous_spec_version: 1.0.0
+change_request_reason: 'Change Request: corregir DR-01 a DR-04 tras revisión de diseño válida.'
+gate_1_spec_signoff:
+  client_approved: True
+  client_approver: 'Cliente de prueba (SIMULADO)'
+  client_approved_at: '2026-12-11T19:45:23Z'
+  architect_approved: True
+  architect_approver: 'esotomayor-sms'
+  architect_approved_at: '2026-12-11T19:45:24Z'
+  client_delegated_by: 'esotomayor-sms'
+  client_evidence: 'ensayo del framework, sin cliente real'
+  mode: 'delegado'

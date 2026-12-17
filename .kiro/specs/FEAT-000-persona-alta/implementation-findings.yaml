@@ -1,0 +1,1547 @@
+schema_version: '1.0'
+feature_id: FEAT-000
+gate2_exception:
+  authorized: true
+  decision: Cerrar la remediación interna e iniciar Gate 2 con hallazgos visibles; no declarar aprobación.
+  authorized_by: Usuario autorizado
+  authorized_at: '2026-12-12T00:00:00Z'
+  reason: Autorización explícita para probar la validación independiente después de agotar el loop interno.
+  risk_acknowledgement: Gate 2 conserva independencia y puede rechazar la Feature; la excepción no habilita Gate 3 ni
+    release.
+findings:
+- id: CR-01
+  origin: internal-review
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-01
+  affected_requirement: REQ-01.5, precedencia NFR
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: El middleware solo rechaza un Content-Length declarado mayor que 8.192. Sin ese encabezado, el router ejecuta
+    request.body() sin límite y mide después, por lo que puede consumir un cuerpo arbitrariamente grande antes de
+    devolver 413. El 413 también pierde precedencia frente a 422 o 405 en esos recorridos.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-01)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-02
+  origin: internal-review
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-02
+  affected_requirement: REQ-01.5
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: 'Content-Type: application/json; charset="utf-8" recibe 422 aunque el contrato indica ignorar parámetros sintácticamente
+    válidos.'
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-02)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-03
+  origin: internal-review
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-03
+  affected_requirement: ProblemDetails §1.1
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: 'El handler de 405 construye un ProblemDetails nuevo y descarta los headers de la HTTPException, de modo que no devuelve
+    Allow: POST.'
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-03)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-04
+  origin: internal-review
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-04
+  affected_requirement: NFR de rendimiento
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: El handler async llama directamente a servicio.ejecutar, que inserta y confirma con SQLAlchemy síncrono,
+    bloqueando el event loop durante ese I/O.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-04)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-05
+  origin: internal-review
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-05
+  affected_requirement: REQ-01.8
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: ServerErrorMiddleware relanza la excepción después de enviar el 500, por lo que el servidor ASGI puede registrar
+    su mensaje y traceback fuera de las reglas de redacción. El informe lo vincula a la deuda operativa DEUDA-XS-01.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-05)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-06
+  origin: internal-review
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-06
+  affected_requirement: PROP-01 / REQ-01.1, REQ-01.2
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: Fija Hoy, genera Documento de modo no constructivo con descartes elevados y casi no cubre PASAPORTE con letras.
+    No comprueba las claves exactas, el UUID canónico ni la fila persistida.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-06)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-07
+  origin: internal-review
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-07
+  affected_requirement: PROP-02 / REQ-01.3, REQ-01.4
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: Solo ejecuta dos Altas con el mismo DNI. No cubre secuencias, PASAPORTE, igual número con distinto tipo, conteo
+    final de filas ni conservación de la primera Alta.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-07)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-08
+  origin: internal-review
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-08
+  affected_requirement: PROP-03 / REQ-01.5, REQ-01.6
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: El oráculo repite la fórmula de edad de producción, fija Hoy y no cubre 29 de febrero, fechas futuras, años
+    próximos a 9999 ni ausencia de filas después de un 422.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-08)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-09
+  origin: internal-review
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-09
+  affected_requirement: PROP-04 / REQ-01.5-REQ-01.7
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: Solo cubre pocos valores de tipo_documento y una clave extra. Omite familias de campos, JSON, claves repetidas,
+    Content-Type, query, 413, marcadores, encabezados y conteo de filas.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-09)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-10
+  origin: internal-review
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-10
+  affected_requirement: PROP-05 / REQ-01.8-REQ-01.10
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: No instala un handler ni inspecciona LogRecord; además omite numero_documento, fecha_nacimiento, encabezados y
+    variantes inválidas o 413.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-10)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-11
+  origin: internal-review
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-11
+  affected_requirement: REQ-01.4, REQ-01.6, REQ-01.12
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: Las pruebas de confirmación, rollback y reversión no comprueban llamadas transaccionales ni estado persistido.
+    Un mutante que persiste una Persona menor de edad y devuelve 422 sobrevive a la suite.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-11)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-12
+  origin: internal-review
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-12
+  affected_requirement: REQ-01.5, precedencia NFR
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: Varios tests aceptan alternativas como 201 o 422, y 413, 422 o 500. El caso anunciado sin Content-Length usa
+    json=, que HTTPX acompaña con Content-Length.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-12)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-13
+  origin: internal-review
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-13
+  affected_requirement: REQ-01.11, REQ-01.12
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: Los tests marcados no fuerzan fallas en agregar o confirmar ni una colisión de id. Por ello no ejercitan el
+    handler 500 ni la traducción de un IntegrityError ajeno al Documento.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-13)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-14
+  origin: internal-review
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-14
+  affected_requirement: REQ-01.5-REQ-01.7, REQ-01.13
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: No hay cobertura suficiente de precedencia, claves duplicadas, JSON inválido o no objeto, familias de validación
+    de campos, correlación en todos los errores y configuración inválida. REQ-01.13 sigue como deuda de plataforma no
+    bloqueante.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-14)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-15
+  origin: internal-review
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-15
+  affected_requirement: PROP-01-PROP-05
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: Los PBT construyen una FastAPI y un engine propios en lugar de usar crear_app, por lo que no verifican la
+    composición, middleware y configuración reales.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-15)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: CR-16
+  origin: internal-review
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/internal-code-review.json#CR-16
+  affected_requirement: Trazabilidad de REQ-01 y PROP-01-PROP-05
+  disposition: DIFERIDO
+  decision: Excepción autorizada para iniciar Gate 2; el finding permanece abierto.
+  authorized_by: Usuario autorizado
+  reason: La persona autorizó cerrar la remediación interna para obtener validación independiente.
+  risk: El pytestmark de PROP-01 se aplica a todo el módulo PBT, varias marcas siguen una matriz anterior y existen
+    pruebas de integración sin marca o vinculadas a requisitos equivocados.
+  user_impact: Pendiente de evaluación independiente; no se declara conformidad del comportamiento.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 1 y remediación posterior de FEAT-000 (CR-16)
+  recorded_at: '2026-12-12T00:00:00Z'
+  closure_criterion: Evidencia de remediación y prueba, o disposición posterior explícita tras Gate 2.
+- id: GK-REFS-001
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-REFS-001]
+  affected_requirement: referencias
+  disposition: DIFERIDO
+  decision: Esperar evidencia independiente del clean-room en CI; no fabricar referencias de líneas.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La evidencia de referencias solo puede confirmarse por una nueva ejecución independiente.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: El intento 2 de Gate 2 debe aportar referencias verificables de un clean-room nuevo.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: GK-TRACE-001
+  origin: gate2
+  severity: CRITICAL
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-TRACE-001]
+  affected_requirement: REQ-01.6
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: GK-TRACE-002
+  origin: gate2
+  severity: CRITICAL
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-TRACE-002]
+  affected_requirement: REQ-01.11
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: GK-TRACE-003
+  origin: gate2
+  severity: CRITICAL
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-TRACE-003]
+  affected_requirement: REQ-01.12
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: GK-TRACE-004
+  origin: gate2
+  severity: CRITICAL
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-TRACE-004]
+  affected_requirement: REQ-01.13
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: GK-PROP-001
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-PROP-001]
+  affected_requirement: PROP-01
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: GK-PROP-002
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-PROP-002]
+  affected_requirement: PROP-02
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: GK-PROP-003
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-PROP-003]
+  affected_requirement: PROP-03
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: GK-PROP-004
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-PROP-004]
+  affected_requirement: PROP-04
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: GK-PROP-005
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[GK-PROP-005]
+  affected_requirement: PROP-05
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-FUNC-001
+  origin: gate2
+  severity: CRITICAL
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-FUNC-001]
+  affected_requirement: REQ-01.13
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-FUNC-002
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-FUNC-002]
+  affected_requirement: REQ-01.11
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-FUNC-003
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-FUNC-003]
+  affected_requirement: REQ-01.12
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-FUNC-004
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-FUNC-004]
+  affected_requirement: REQ-01.6
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-FUNC-005
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-FUNC-005]
+  affected_requirement: PROP-01
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-FUNC-006
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-FUNC-006]
+  affected_requirement: PROP-02
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-FUNC-007
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-FUNC-007]
+  affected_requirement: PROP-03
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-FUNC-008
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-FUNC-008]
+  affected_requirement: PROP-05
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-QUAL-001
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-QUAL-001]
+  affected_requirement: REQ-01.4
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-QUAL-002
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-QUAL-002]
+  affected_requirement: REQ-01.1
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-QUAL-003
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-QUAL-003]
+  affected_requirement: REQ-01.5
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-QUAL-004
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-QUAL-004]
+  affected_requirement: REQ-01.5
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-QUAL-005
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-QUAL-005]
+  affected_requirement: REQ-01.4
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-QUAL-006
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-QUAL-006]
+  affected_requirement: REQ-01.3
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-SEC-001
+  origin: gate2
+  severity: CRITICAL
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-SEC-001]
+  affected_requirement: REQ-01.13
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-SEC-002
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-SEC-002]
+  affected_requirement: security-policies.md#sec-input-validation
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-SEC-003
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-SEC-003]
+  affected_requirement: security-policies.md#sec-secure-error-handling
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-SEC-004
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-SEC-004]
+  affected_requirement: security-policies.md#sec-secure-error-handling
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-SEC-005
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-SEC-005]
+  affected_requirement: security-policies.md#sec-input-validation
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: AGY-SEC-006
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#findings[AGY-SEC-006]
+  affected_requirement: security-policies.md#sec-input-validation
+  disposition: DIFERIDO
+  decision: Remediado en los commits locales FEAT-001 y FEAT-002; pendiente de evidencia CI limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: La corrección local requiere validación independiente antes de cerrar el hallazgo.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: Los comandos de verificación locales y el intento 2 de Gate 2 deben terminar correctamente.
+  closure_commands: uv run pytest tests/properties/test_persona_alta_pbt.py --hypothesis-profile=gate; CI Gate 2 intento 2
+- id: GATE2-GITLEAKS-001
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-001-1f644d753594066f571cb6d1d9f41b16ea72987a/validation-report.json#ci-security
+  affected_requirement: secretos y escaneo de historial
+  disposition: DIFERIDO
+  decision: Fixture reemplazado sin conservar ni registrar el valor detectado; el escaneo local y CI deben confirmar historia limpia.
+  authorized_by: Usuario autorizado
+  reason: Remediación acotada autorizada tras el rechazo formal del intento 1; el cierre exige evidencia independiente de CI.
+  user_impact: La corrección no se declara cerrada hasta que el intento 2 de Gate 2 aporte evidencia independiente.
+  risk: Un valor con apariencia de credencial en el historial impide la validación de seguridad.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 2
+  recorded_at: '2026-12-13T02:15:50+00:00'
+  closure_criterion: El procedimiento checksum-pinned de Gitleaks termina con código 0.
+  closure_commands: checksum-pinned Gitleaks git --redact --no-banner --verbose .
+- id: GATE2-ATTEMPT3-PROP-02
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-003-6bda9e3886a46ceaa85a182cdd49392866984be0/validation-report.json#findings[GK-PROP-001,AGY-QUAL-002]
+  affected_requirement: PROP-02 / REQ-01.3, REQ-01.4
+  disposition: DIFERIDO
+  decision: La remediación local genera nacimientos válidos relativos a hoy y cada pool incluye el mismo número para DNI y PASAPORTE, además de secuencias con repetidos; queda pendiente de Gate 2 independiente.
+  authorized_by: Usuario autorizado
+  reason: Autorización humana explícita para una remediación única y acotada desde BLOCKED a AGENT_BUILDING, sin Change Request ni cierre de Gate 2.
+  user_impact: La corrección local no se declara aprobada; la Persona sigue pendiente de evaluación Gate 2 independiente antes de cualquier avance.
+  risk: La cobertura corregida puede requerir cambios adicionales si una evaluación Gate 2 independiente vuelve a rechazar el hallazgo histórico.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 4, solo con autorización explícita
+  recorded_at: '2026-12-14T00:00:00Z'
+  closure_criterion: La suite de calidad local y una evaluación Gate 2 independiente autorizada deben aprobar; este registro no cierra Gate 2.
+- id: GATE2-ATTEMPT3-PROP-04
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-003-6bda9e3886a46ceaa85a182cdd49392866984be0/validation-report.json#findings[GK-PROP-002,AGY-QUAL-001]
+  affected_requirement: PROP-04 / REQ-01.5, REQ-01.6, REQ-01.7
+  disposition: DIFERIDO
+  decision: La remediación local conserva entrada Unicode amplia; los valores enviados se extraen del JSON real y se comparan por tipo y valor contra cuerpo y encabezados de la respuesta; queda pendiente de Gate 2 independiente.
+  authorized_by: Usuario autorizado
+  reason: Autorización humana explícita para una remediación única y acotada desde BLOCKED a AGENT_BUILDING, sin Change Request ni cierre de Gate 2.
+  user_impact: La corrección local no se declara aprobada; la Persona sigue pendiente de evaluación Gate 2 independiente antes de cualquier avance.
+  risk: La cobertura corregida puede requerir cambios adicionales si una evaluación Gate 2 independiente vuelve a rechazar el hallazgo histórico.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 4, solo con autorización explícita
+  recorded_at: '2026-12-14T00:00:00Z'
+  closure_criterion: La suite de calidad local y una evaluación Gate 2 independiente autorizada deben aprobar; este registro no cierra Gate 2.
+- id: GATE2-ATTEMPT3-UUID-V4
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-003-6bda9e3886a46ceaa85a182cdd49392866984be0/validation-report.json#findings[AGY-QUAL-003]
+  affected_requirement: REQ-01.1
+  disposition: DIFERIDO
+  decision: La remediación local conserva la comprobación de parseo, versión 4 y forma canónica del UUID devuelto; queda pendiente de Gate 2 independiente.
+  authorized_by: Usuario autorizado
+  reason: Autorización humana explícita para una remediación única y acotada desde BLOCKED a AGENT_BUILDING, sin Change Request ni cierre de Gate 2.
+  user_impact: La corrección local no se declara aprobada; la Persona sigue pendiente de evaluación Gate 2 independiente antes de cualquier avance.
+  risk: La cobertura corregida puede requerir cambios adicionales si una evaluación Gate 2 independiente vuelve a rechazar el hallazgo histórico.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 4, solo con autorización explícita
+  recorded_at: '2026-12-14T00:00:00Z'
+  closure_criterion: La suite de calidad local y una evaluación Gate 2 independiente autorizada deben aprobar; este registro no cierra Gate 2.
+- id: GATE2-ATTEMPT3-ROUTER-EXCEPTIONS
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-003-6bda9e3886a46ceaa85a182cdd49392866984be0/validation-report.json#findings[AGY-QUAL-004]
+  affected_requirement: REQ-01.5, REQ-01.11
+  disposition: DIFERIDO
+  decision: La remediación local captura solo ValidationError y ValueError en validación y conversión; las inyecciones de errores inesperados en ambos caminos prueban el handler 500 seguro; queda pendiente de Gate 2 independiente.
+  authorized_by: Usuario autorizado
+  reason: Autorización humana explícita para una remediación única y acotada desde BLOCKED a AGENT_BUILDING, sin Change Request ni cierre de Gate 2.
+  user_impact: La corrección local no se declara aprobada; la Persona sigue pendiente de evaluación Gate 2 independiente antes de cualquier avance.
+  risk: La cobertura corregida puede requerir cambios adicionales si una evaluación Gate 2 independiente vuelve a rechazar el hallazgo histórico.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 4, solo con autorización explícita
+  recorded_at: '2026-12-14T00:00:00Z'
+  closure_criterion: La suite de calidad local y una evaluación Gate 2 independiente autorizada deben aprobar; este registro no cierra Gate 2.
+- id: GATE2-ATTEMPT4-GK-TRACE-001
+  origin: gate2
+  severity: CRITICAL
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[GK-TRACE-001]
+  affected_requirement: REQ-01.13
+  disposition: CORREGIDO
+  decision: Corregido en el Gatekeeper 0.4.7 (clean-room con el mapa de impacto); el repositorio usa GATEKEEPER_VERSION=0.4.8.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Ninguno en el producto: docs/uvicorn-command.md ya existía y design.md §2 lo lista.'
+  risk: Se confirma recién con el próximo Gate 2.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El intento siguiente no reporta docs/uvicorn-command.md ausente.
+  closure_evidence: 'sfgf-gatekeeper check-cleanroom (0.4.8) sobre la rama: tests en el clean-room PASS'
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-GK-PROP-001
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[GK-PROP-001]
+  affected_requirement: PROP-01
+  disposition: CORREGIDO
+  decision: 'Derivado: PROP-01 deja de ser WEAK con GATE2-ATTEMPT4-AGY-FUNC-003 y GATE2-ATTEMPT4-AGY-QUAL-006.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/properties/test_persona_alta_pbt.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-GK-PROP-002
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[GK-PROP-002]
+  affected_requirement: PROP-02
+  disposition: CORREGIDO
+  decision: 'Derivado: PROP-02 deja de ser WEAK con el pool de 1 a 4 Documentos, el Hoy instantáneo y las estrategias de PROP-01
+    (GATE2-ATTEMPT4-AGY-QUAL-006).'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/properties/test_persona_alta_pbt.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-GK-PROP-003
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[GK-PROP-003]
+  affected_requirement: PROP-04
+  disposition: CORREGIDO
+  decision: 'Derivado: PROP-04 deja de ser WEAK con GATE2-ATTEMPT4-AGY-FUNC-002 y GATE2-ATTEMPT4-AGY-QUAL-005.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/properties/test_persona_alta_pbt.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-GK-PROP-004
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[GK-PROP-004]
+  affected_requirement: PROP-05
+  disposition: CORREGIDO
+  decision: 'Derivado: PROP-05 deja de ser WEAK con GATE2-ATTEMPT4-AGY-QUAL-007.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/properties/test_persona_alta_pbt.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-FUNC-001
+  origin: gate2
+  severity: CRITICAL
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-FUNC-001]
+  affected_requirement: REQ-01.13
+  disposition: CORREGIDO
+  decision: Corregido en el Gatekeeper 0.4.7 (clean-room con el mapa de impacto); el repositorio usa GATEKEEPER_VERSION=0.4.8.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Ninguno en el producto: docs/uvicorn-command.md ya existía y design.md §2 lo lista.'
+  risk: Se confirma recién con el próximo Gate 2.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El intento siguiente no reporta docs/uvicorn-command.md ausente.
+  closure_evidence: 'sfgf-gatekeeper check-cleanroom (0.4.8) sobre la rama: tests en el clean-room PASS'
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-FUNC-002
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-FUNC-002]
+  affected_requirement: PROP-04
+  disposition: CORREGIDO
+  decision: 'PROP-04 envía el valor inválido exacto, sin sufijo de marcador (el marcador queda en X-Marcador, en los campos
+    no mutados, en la clave extra, en la query o en el cuerpo crudo). Familias ampliadas: vacío, blancos Unicode, 101-1000
+    code points, un carácter Cc/Cf/Cs/Co/Cn en cualquier posición; tipo_documento st.text filtrado; numero_documento st.text
+    filtrado con re.fullmatch del formato de su tipo más casi válidos (cero inicial, minúsculas, dígitos no ASCII, salto de
+    línea); fecha st.text filtrada por el predicado de §1.1 más imposibles, previas a 1900 y con salto de línea; email st.text
+    filtrado por not re.fullmatch más 255-1000 code points con forma válida; Content-Type st.text ASCII filtrado por el media
+    type, mayúsculas, parámetros inválidos y más de 256 bytes; @example dni y 12345678\n.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/properties/test_persona_alta_pbt.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-FUNC-003
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-FUNC-003]
+  affected_requirement: PROP-01
+  disposition: CORREGIDO
+  decision: PROP-01 genera nombre y apellido con st.text de 1 a 100 code points sobre exclude_categories=("C",) filtrando
+    los solo blancos (admite blancos iniciales y finales); email con partes Unicode sin @ ni blancos de 1 a 126 code points
+    y una rama de borde de 254; @example con " Juan" y un email de 254 code points.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/properties/test_persona_alta_pbt.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-FUNC-004
+  origin: gate2
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-FUNC-004]
+  affected_requirement: REQ-01.5
+  disposition: DIFERIDO
+  decision: 'Diferido: fuera del alcance de la remediación del intento 4.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: Sin cambio en esta vuelta; el comportamiento observado se mantiene.
+  risk: 'Severidad MEDIUM: no bloquea el veredicto por sí sola, pero puede reaparecer en el Gate 2 intento 5.'
+  owner: Responsable de la Feature FEAT-000
+  destination: Feature posterior o Change Request, según decida el responsable del ciclo
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: Un test que reproduzca AGY-FUNC-004 pasa tras la corrección y el Gate 2 siguiente no lo reporta.
+- id: GATE2-ATTEMPT4-AGY-FUNC-005
+  origin: gate2
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-FUNC-005]
+  affected_requirement: REQ-01.5
+  disposition: DIFERIDO
+  decision: 'Diferido: fuera del alcance de la remediación del intento 4.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: Sin cambio en esta vuelta; el comportamiento observado se mantiene.
+  risk: 'Severidad MEDIUM: no bloquea el veredicto por sí sola, pero puede reaparecer en el Gate 2 intento 5.'
+  owner: Responsable de la Feature FEAT-000
+  destination: Feature posterior o Change Request, según decida el responsable del ciclo
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: Un test que reproduzca AGY-FUNC-005 pasa tras la corrección y el Gate 2 siguiente no lo reporta.
+- id: GATE2-ATTEMPT4-AGY-FUNC-006
+  origin: gate2
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-FUNC-006]
+  affected_requirement: REQ-01.5
+  disposition: DIFERIDO
+  decision: 'Diferido: fuera del alcance de la remediación del intento 4.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: Sin cambio en esta vuelta; el comportamiento observado se mantiene.
+  risk: 'Severidad LOW: no bloquea el veredicto por sí sola, pero puede reaparecer en el Gate 2 intento 5.'
+  owner: Responsable de la Feature FEAT-000
+  destination: Feature posterior o Change Request, según decida el responsable del ciclo
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: Un test que reproduzca AGY-FUNC-006 pasa tras la corrección y el Gate 2 siguiente no lo reporta.
+- id: GATE2-ATTEMPT4-AGY-QUAL-001
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-001]
+  affected_requirement: REQ-01.11
+  disposition: CORREGIDO
+  decision: test_500_emite_log_con_correlation_id fuerza la falla de RepositorioPersonasSQL.agregar, exige 500 ERROR_INTERNO,
+    el registro "Petición procesada" con status 500 y el registro "Error interno" con el mismo correlation_id del encabezado,
+    sin el mensaje de la excepción.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/integration/test_cr_findings.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-QUAL-002
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-002]
+  affected_requirement: testing-tdd.md §3.4
+  disposition: CORREGIDO
+  decision: test_crear_app_lifespan_crea_tablas exige exactamente 201 en la BD nueva y verifica la fila guardada.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/integration/test_persona_alta_api.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-QUAL-003
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-003]
+  affected_requirement: testing-tdd.md §3.4
+  disposition: CORREGIDO
+  decision: test_404_no_refleja_query_ni_headers exige exactamente 404 con RECURSO_NO_ENCONTRADO en ProblemDetails y revisa
+    también los encabezados.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/integration/test_cr_findings.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-QUAL-004
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-004]
+  affected_requirement: testing-tdd.md §3.2
+  disposition: CORREGIDO
+  decision: test_alta_persona_error_revierte verifica que revertir se llamó una vez y que la sesión no tiene filas después
+    de la falla de confirmar.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/unit/test_alta_persona_servicio.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-QUAL-005
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-005]
+  affected_requirement: PROP-04
+  disposition: CORREGIDO
+  decision: 'Igual que GATE2-ATTEMPT4-AGY-FUNC-002: PROP-04 envía "" y solo blancos tal cual, no concatena el marcador a tipo_documento,
+    numero_documento, fecha_nacimiento ni email, no_objeto lleva el marcador en listas y strings, y declara los @example de
+    design.md §4.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/properties/test_persona_alta_pbt.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-QUAL-006
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-006]
+  affected_requirement: PROP-01
+  disposition: CORREGIDO
+  decision: 'Además de GATE2-ATTEMPT4-AGY-FUNC-003: el pool de PROP-02 tiene de 1 a 4 Documentos (con 2 o más incluye el mismo
+    número con DNI y PASAPORTE) y ClockFijo devuelve un instante UTC generado entre 1950-01-01 y 2100-12-31 con cualquier
+    hora.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/properties/test_persona_alta_pbt.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-QUAL-007
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-007]
+  affected_requirement: PROP-05
+  disposition: CORREGIDO
+  decision: PROP-05 genera la Alta válida con las estrategias de PROP-01 (marcador insertado en nombre, apellido y parte local
+    del email), fecha_nacimiento adulta relativa a Hoy, el menor con la estrategia de PROP-03 filtrada a los casos 422, el
+    Documento del menor generado y la inválida con las mutaciones de PROP-04 sobre la misma Alta.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Sin cambio de comportamiento: la corrección está solo en tests; la evidencia de PROP y de las cláusulas queda
+    alineada con design.md §4.'
+  risk: Las estrategias ampliadas pueden revelar un defecto real de src/ en el Gate 2; en ese caso se detiene y se decide
+    con el responsable.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El Gate 2 intento 5 no reporta este hallazgo; la suite con --hypothesis-profile=gate y check-cleanroom
+    del Gatekeeper 0.4.8 pasan.
+  closure_evidence: tests/properties/test_persona_alta_pbt.py; uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-QUAL-008
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-008]
+  affected_requirement: REQ-01.13
+  disposition: CORREGIDO
+  decision: Corregido en el Gatekeeper 0.4.7 (clean-room con el mapa de impacto); el repositorio usa GATEKEEPER_VERSION=0.4.8.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Ninguno en el producto: docs/uvicorn-command.md ya existía y design.md §2 lo lista.'
+  risk: Se confirma recién con el próximo Gate 2.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El intento siguiente no reporta docs/uvicorn-command.md ausente.
+  closure_evidence: 'sfgf-gatekeeper check-cleanroom (0.4.8) sobre la rama: tests en el clean-room PASS'
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-QUAL-009
+  origin: gate2
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-009]
+  affected_requirement: design.md §3.2
+  disposition: DIFERIDO
+  decision: 'Diferido: fuera del alcance de la remediación del intento 4.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: Sin cambio en esta vuelta; el comportamiento observado se mantiene.
+  risk: 'Severidad LOW: no bloquea el veredicto por sí sola, pero puede reaparecer en el Gate 2 intento 5.'
+  owner: Responsable de la Feature FEAT-000
+  destination: Feature posterior o Change Request, según decida el responsable del ciclo
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: Un test que reproduzca AGY-QUAL-009 pasa tras la corrección y el Gate 2 siguiente no lo reporta.
+- id: GATE2-ATTEMPT4-AGY-QUAL-010
+  origin: gate2
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-010]
+  affected_requirement: design.md §3.2
+  disposition: DIFERIDO
+  decision: 'Diferido: fuera del alcance de la remediación del intento 4.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: Sin cambio en esta vuelta; el comportamiento observado se mantiene.
+  risk: 'Severidad LOW: no bloquea el veredicto por sí sola, pero puede reaparecer en el Gate 2 intento 5.'
+  owner: Responsable de la Feature FEAT-000
+  destination: Feature posterior o Change Request, según decida el responsable del ciclo
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: Un test que reproduzca AGY-QUAL-010 pasa tras la corrección y el Gate 2 siguiente no lo reporta.
+- id: GATE2-ATTEMPT4-AGY-QUAL-011
+  origin: gate2
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-QUAL-011]
+  affected_requirement: security-policies.md §3.1
+  disposition: DIFERIDO
+  decision: 'Diferido: fuera del alcance de la remediación del intento 4.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: Sin cambio en esta vuelta; el comportamiento observado se mantiene.
+  risk: 'Severidad LOW: no bloquea el veredicto por sí sola, pero puede reaparecer en el Gate 2 intento 5.'
+  owner: Responsable de la Feature FEAT-000
+  destination: Feature posterior o Change Request, según decida el responsable del ciclo
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: Un test que reproduzca AGY-QUAL-011 pasa tras la corrección y el Gate 2 siguiente no lo reporta.
+- id: GATE2-ATTEMPT4-AGY-SEC-001
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-SEC-001]
+  affected_requirement: security-policies.md#3-defectos-recurrentes
+  disposition: CORREGIDO
+  decision: Corregido en el Gatekeeper 0.4.7 (clean-room con el mapa de impacto); el repositorio usa GATEKEEPER_VERSION=0.4.8.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: 'Ninguno en el producto: docs/uvicorn-command.md ya existía y design.md §2 lo lista.'
+  risk: Se confirma recién con el próximo Gate 2.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 5
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: El intento siguiente no reporta docs/uvicorn-command.md ausente.
+  closure_evidence: 'sfgf-gatekeeper check-cleanroom (0.4.8) sobre la rama: tests en el clean-room PASS'
+  closed_at: '2026-12-16T18:19:01Z'
+- id: GATE2-ATTEMPT4-AGY-SEC-002
+  origin: gate2
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-004-db6d2a6a5748e5726ea29ef8204303177eac5106/validation-report.json#findings[AGY-SEC-002]
+  affected_requirement: security-policies.md#2-controles-obligatorios-en-código
+  disposition: DIFERIDO
+  decision: 'Diferido: fuera del alcance de la remediación del intento 4.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 5 intentos Gate 2 autorizada por el responsable del ciclo de prueba el 2026-12-16
+  user_impact: Sin cambio en esta vuelta; el comportamiento observado se mantiene.
+  risk: 'Severidad MEDIUM: no bloquea el veredicto por sí sola, pero puede reaparecer en el Gate 2 intento 5.'
+  owner: Responsable de la Feature FEAT-000
+  destination: Feature posterior o Change Request, según decida el responsable del ciclo
+  recorded_at: '2026-12-16T18:19:01Z'
+  closure_criterion: Un test que reproduzca AGY-SEC-002 pasa tras la corrección y el Gate 2 siguiente no lo reporta.
+- id: GATE2-ATTEMPT5-GK-TRACE-001
+  origin: gate2
+  severity: CRITICAL
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[GK-TRACE-001]
+  affected_requirement: REQ-01.1
+  disposition: CORREGIDO
+  decision: 'Derivado de GATE2-ATTEMPT5-AGY-FUNC-001: REQ-01.1 deja de estar PARTIAL al aceptar parámetros quoted-string.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestContentTypeConQuotedString; uv run pytest --hypothesis-profile=gate
+    --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-GK-TRACE-002
+  origin: gate2
+  severity: CRITICAL
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[GK-TRACE-002]
+  affected_requirement: REQ-01.5
+  disposition: CORREGIDO
+  decision: 'Derivado de GATE2-ATTEMPT5-AGY-FUNC-002: REQ-01.5 deja de estar PARTIAL con los tests de precedencia frente a
+    un duplicado.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestPrecedenciaConDuplicado; uv run pytest --hypothesis-profile=gate
+    --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-FUNC-001
+  origin: gate2
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-FUNC-001]
+  affected_requirement: REQ-01.1
+  disposition: CORREGIDO
+  decision: _validar_content_type usa la gramática de media type de RFC 9110 (token, quoted-string con quoted-pair y OWS)
+    sin retroceso exponencial; application/json se compara sin mayúsculas y los parámetros válidos se ignoran.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestContentTypeConQuotedString, ::TestContentTypeSinRetrocesoExponencial;
+    uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-FUNC-002
+  origin: gate2
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-FUNC-002]
+  affected_requirement: REQ-01.5
+  disposition: CORREGIDO
+  decision: 'Tests de integración: menor de edad con Documento ya registrado y Entrada inválida con Documento ya registrado
+    responden 422 ENTRADA_INVALIDA y la fila original queda intacta.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestPrecedenciaConDuplicado; uv run pytest --hypothesis-profile=gate
+    --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-FUNC-003
+  origin: gate2
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-FUNC-003]
+  affected_requirement: REQ-01.8
+  disposition: CORREGIDO
+  decision: 'Tests de arranque: AP_DATABASE_URL con otro esquema, con credenciales o mal formada falla con ConfiguracionInvalida
+    de texto fijo, sin causa encadenada y sin el valor en los logs.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestErrorDeArranqueSinValores; uv run pytest --hypothesis-profile=gate
+    --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-FUNC-004
+  origin: gate2
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-FUNC-004]
+  affected_requirement: REQ-01.10
+  disposition: CORREGIDO
+  decision: '405 y 413 emiten Allow: POST (design.md §3.2); el test de 405 verifica cuerpo, encabezados y logs con marcadores
+    en query y encabezados.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::Test405Y413ConAllow; uv run pytest --hypothesis-profile=gate
+    --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-QUAL-001
+  origin: gate2
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-QUAL-001]
+  affected_requirement: testing-tdd.md §4.2
+  disposition: CORREGIDO
+  decision: 'Mismo cierre que GATE2-ATTEMPT5-AGY-FUNC-003: crear_engine y Settings.desde_entorno quedan probados sin exponer
+    el valor.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestErrorDeArranqueSinValores; uv run pytest --hypothesis-profile=gate
+    --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-QUAL-002
+  origin: gate2
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-QUAL-002]
+  affected_requirement: structure.md §3
+  disposition: CORREGIDO
+  decision: Se quitó el chequeo de tamaño duplicado e inalcanzable del router (el límite lo aplica MiddlewareCorrelacion)
+    y los logger sin uso de router.py y shared/db.py.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: src/alta_personas/modules/personas/presentation/router.py; uv run pytest --hypothesis-profile=gate --cov=src
+    --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-QUAL-003
+  origin: gate2
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-QUAL-003]
+  affected_requirement: testing-tdd.md §4.1
+  disposition: CORREGIDO
+  decision: Marcas @pytest.mark.req alineadas con la numeración vigente en test_alta_persona_servicio.py y test_persona_dominio.py,
+    y agregadas en los tests sin marca de test_persona_alta_api.py.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/unit, tests/integration/test_persona_alta_api.py; uv run pytest --hypothesis-profile=gate --cov=src
+    --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-SEC-001
+  origin: gate2
+  severity: HIGH
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-SEC-001]
+  affected_requirement: security-policies.md#sec-pii-redaction
+  disposition: CORREGIDO
+  decision: 'MiddlewareCorrelacion contiene la excepción: registra solo la clase y el correlation_id (registrar_error_interno),
+    responde el ProblemDetails 500 y no la relanza hacia ServerErrorMiddleware ni Uvicorn.'
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestErrorInternoNoLlegaAlServidorASGI; tests/integration/test_asgi_operational.py::test_500_bajo_uvicorn_no_registra_traceback_ni_mensaje;
+    uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-SEC-002
+  origin: gate2
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-SEC-002]
+  affected_requirement: security-policies.md#sec-input-validation
+  disposition: CORREGIDO
+  decision: _parsear_json_sin_duplicados convierte RecursionError en Entrada inválida (422).
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestRecursionDelParser, ::TestJSONNoInteroperable; uv run
+    pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-SEC-003
+  origin: gate2
+  severity: MEDIUM
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-SEC-003]
+  affected_requirement: security-policies.md#sec-input-validation
+  disposition: CORREGIDO
+  decision: Un JSON con surrogates sueltos en claves o strings es Entrada inválida (422), revisado sin recursión; los pares
+    válidos se aceptan.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestJSONNoInteroperable; uv run pytest --hypothesis-profile=gate
+    --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'
+- id: GATE2-ATTEMPT5-AGY-SEC-004
+  origin: gate2
+  severity: LOW
+  evidence: .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-005-152d9c0680927a7304c588c03a5c560ad96b3890/validation-report.json#findings[AGY-SEC-004]
+  affected_requirement: security-policies.md#sec-startup-errors
+  disposition: CORREGIDO
+  decision: Settings.desde_entorno relanza ValidationError como ConfiguracionInvalida de texto fijo con from None.
+  authorized_by: Usuario autorizado
+  reason: Extensión finita a 6 intentos Gate 2 (opción 1) autorizada por el responsable del ciclo de prueba el 2026-12-16,
+    con permiso para corregir src/
+  user_impact: Corrección acotada al hallazgo; el contrato (requirements.md y design.md) no cambia.
+  risk: El Gate 2 intento 6 es el último de la extensión; un REJECTED deja la Feature en BLOCKED.
+  owner: Responsable de la Feature FEAT-000
+  destination: Gate 2 intento 6
+  recorded_at: '2026-12-16T20:10:50Z'
+  closure_criterion: El Gate 2 intento 6 no reporta este hallazgo; el test que lo reproduce falla con el src anterior y pasa
+    con la corrección.
+  closure_evidence: tests/integration/test_remediacion_gate2.py::TestErrorDeArranqueSinValores::test_desde_entorno_relanza_sin_valor;
+    uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85
+  closed_at: '2026-12-16T20:10:50Z'

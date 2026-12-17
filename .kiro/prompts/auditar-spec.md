@@ -25,26 +25,33 @@ cambia ese prompt, actualizá esta receta.
    mkdir -p "$LIMPIO/.kiro"
    cp "$SPEC/requirements.md" "$SPEC/design.md" "$LIMPIO/"
    cp "$SPEC/checklist-transversal.md" "$LIMPIO/" 2>/dev/null || cp .kiro/spec-templates/checklist-transversal.md "$LIMPIO/"
+   if [ -f "$SPEC/auditoria-xs-alcance.yaml" ]; then
+     cp "$SPEC/auditoria-xs-alcance.yaml" "$LIMPIO/"
+     sha256sum "$SPEC/auditoria-xs-alcance.yaml"
+   fi
    cp -r .kiro/steering "$LIMPIO/.kiro/steering"
    ```
    El checklist va porque `requirements.md` lo enlaza: sin él, el auditor lo marca como faltante.
    No copies `tasks.md`, el progreso, las revisiones internas ni el código.
 2. **Abrí Kiro sobre `$LIMPIO`** como carpeta raíz, en una sesión nueva y con el modelo elegido.
 3. **Pegá el prompt de abajo** y esperá el informe completo.
-4. **Guardá la respuesta tal cual** en un archivo fuera del repo (por ejemplo `informe.md`). No la
+4. **Guardá la respuesta tal cual** en el directorio de evidencia definido para la auditoría. No la
    edites: es la evidencia que queda registrada.
-5. **Contá los hallazgos `CRITICAL` y `HIGH`.** Esos son los bloqueantes. Los `MEDIUM` y `LOW` se
-   anotan para la próxima versión y no bloquean.
+5. Para una Feature XS, contá solo `CRITICAL` y `HIGH` con ámbito
+   `CONTRADICCION_DIRECTA` que citen una decisión aprobada y dos pasajes incompatibles de
+   `requirements.md`. Cada pasaje debe identificar su `REQ` y reproducir exactamente el texto
+   aprobado. `FUNCIONAL` y `PLATAFORMA` son
+   recomendaciones o deudas y no bloquean. En otras tallas, contá `CRITICAL` y `HIGH`.
 6. **Registrá la auditoría** en el repo de la Feature:
    ```bash
    uv run python -m scripts.sfgf.registrar_auditoria_spec --feature FEAT-XXX --ejecutor kiro \
        --modelo <ID de /model> --informe informe.md --bloqueantes-abiertos <N> \
        --resumen "<qué se encontró y qué se corrigió>"
    ```
-7. **Si hay bloqueantes**, corregí el contrato (otra sesión, no la del auditor), commiteá y repetí
-   desde el paso 1 con una **sesión nueva**: cualquier cambio en `requirements.md` o `design.md`
-   invalida la auditoría y también el análisis de requisitos (`registrar_analisis`). Con `0`
-   bloqueantes, seguí con `sign_gate1`.
+7. Para una Feature XS, una contradicción directa se eleva al Spec Architect, quien decide si abre
+   un Change Request. El auditor no corrige ni reabre el contrato. Las deudas se registran y, con
+   `0` bloqueantes, no invalidan la auditoría. Para otras tallas, cualquier cambio de contrato se
+   hace en otra sesión, se commitea y se repite desde el paso 1; luego seguí con `sign_gate1`.
 ## Prompt para la sesión del auditor
 Sos un **auditor independiente de especificaciones**. Todavía no hay código: revisás
 `requirements.md` y `design.md` como segunda opinión antes de la firma del cliente. Que no haya
@@ -99,10 +106,73 @@ Preguntas por propiedad:
 - ¿La **estrategia** cubre el dominio que declara el enunciado? Una estrategia más estrecha (rangos,
   longitudes, roles, alfabetos) es una propiedad débil.
 
-Formato de la respuesta: una lista con un ítem por hallazgo, con estos campos:
-`severidad` (`CRITICAL`, `HIGH`, `MEDIUM` o `LOW`), `cláusula o propiedad afectada`, `qué dice el
-texto` y `cómo corregirlo`. Al final, una línea con el total de `CRITICAL`, `HIGH`, `MEDIUM` y
-`LOW`. Si recorriste todo y no hay nada que reportar, decilo explícitamente.
+Formato de la respuesta para una Feature sin `auditoria-xs-alcance.yaml`: una lista con un ítem por
+hallazgo, con `severidad` (`CRITICAL`, `HIGH`, `MEDIUM` o `LOW`), `cláusula o propiedad afectada`,
+`qué dice el texto` y `cómo corregirlo`. Al final, una línea con el total de `CRITICAL`, `HIGH`,
+`MEDIUM` y `LOW`.
+
+## Formato obligatorio de informe XS
+Si el clean-room incluye `auditoria-xs-alcance.yaml`, la Feature tiene alcance XS congelado. No
+propongas cambios a una decisión o exclusión aprobada. Una recomendación se dirige al Spec
+Architect, quien decide si abre un Change Request. Solo una contradicción directa demostrable entre
+dos pasajes aprobados contra una `decisión aprobada` del manifiesto puede tener severidad
+`CRITICAL` o `HIGH` y bloquear Gate 1. Citá los dos `REQ` cubiertos por la decisión y reproducí
+literalmente sus textos de
+`requirements.md`; una cita sin los dos pasajes no es una contradicción registrable. Las
+observaciones funcionales y de plataforma son `MEDIUM` o `LOW`; las de plataforma son deuda.
+
+Entregá exactamente esta estructura. Para un informe limpio usá literalmente `Sin hallazgos.` y
+`Sin deudas de plataforma.`. No omitas ninguna sección.
+
+```markdown
+## Declaración de alcance XS
+- **Scope SHA-256**: `<sha256 del archivo auditoria-xs-alcance.yaml entregado>`
+
+## Hallazgos
+Sin hallazgos.
+
+## Deudas de plataforma
+Sin deudas de plataforma.
+
+## Resultado
+- **Bloqueantes abiertos:** `0`
+**Total: CRITICAL 0, HIGH 0, MEDIUM 0, LOW 0.**
+```
+
+Para cada observación, reemplazá `Sin hallazgos.` por este bloque. `cláusulas afectadas` solo usa
+cláusulas del manifiesto para `FUNCIONAL` o `CONTRADICCION_DIRECTA`; para `PLATAFORMA` usá `—`.
+`decisión aprobada` es una ID de `decisiones_aprobadas` solo para una contradicción directa; para
+los otros ámbitos usá `—`. En `pasajes incompatibles`, una contradicción debe citar exactamente
+dos cláusulas distintas cubiertas por la decisión y el texto literal aprobado, con el formato
+`` `REQ-XX.N` = `pasaje aprobado` ↔ `REQ-XX.N` = `pasaje aprobado` ``. Para `FUNCIONAL` y
+`PLATAFORMA` usá `—`.
+
+```markdown
+- **severidad:** `MEDIUM|LOW|HIGH|CRITICAL`
+  **ámbito:** `FUNCIONAL|CONTRADICCION_DIRECTA|PLATAFORMA`
+  **cláusulas afectadas:** `REQ-XX.N`, `REQ-XX.N` o `—`
+  **decisión aprobada:** `DEC-XS-NN` o `—`
+  **pasajes incompatibles:** `REQ-XX.N` = `pasaje aprobado` ↔ `REQ-XX.N` = `pasaje aprobado` o `—`
+  **qué dice el contrato:** descripción sin datos de entrada
+  **recomendación para Spec Architect:** recomendación o destino de la deuda
+```
+
+Para cada bloque `PLATAFORMA`, reemplazá `Sin deudas de plataforma.` por al menos una deuda con
+este formato. La deuda se conserva en la evidencia, no aumenta los bloqueantes ni autoriza a cambiar
+la spec.
+
+```markdown
+- **id:** `DEUDA-...`
+  **tema:** tema transversal
+  **riesgo:** riesgo acotado
+  **origen:** cláusula, informe o contexto de plataforma
+  **siguiente destino:** backlog o Feature posterior que decide el Spec Architect
+```
+
+Al final, calculá el total desde los bloques. `Bloqueantes abiertos` cuenta exclusivamente los
+`CRITICAL` y `HIGH` con ámbito `CONTRADICCION_DIRECTA`. Una preferencia, cobertura futura, defensa
+en profundidad o deuda no es una contradicción directa y no puede bloquear.
+
 ## Qué garantiza y qué no
 - **No garantiza** que la sesión haya recorrido todas las cláusulas, ni que no haya leído más de lo
   permitido: eso lo controla quien registra. El Gatekeeper lo hace por código.

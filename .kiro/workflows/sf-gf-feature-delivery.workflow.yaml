@@ -33,11 +33,12 @@ steps:
       Si falla, detenete y reportalo: el contrato no puede cambiar en construcción, y la Feature
       no debe quedar en AGENT_BUILDING.
 
-      Archivá lo que dejó una corrida anterior, para que un veredicto viejo no corte los bucles:
-      si existen {{spec_dir}}/internal-code-review.json, {{spec_dir}}/design-review.json,
-      .kiro/workflow-runs/{{feature_id}}-review-a.md o .kiro/workflow-runs/{{feature_id}}-review-b.md,
-      movelos a .kiro/workflow-runs/_archive/ agregando al nombre @ y la spec_version de
-      feature-meta.yaml. No los dejes en su lugar.
+      Archivá la evidencia canónica que dejó una corrida anterior antes de usar cualquier
+      veredicto. Ejecutá exactamente:
+        uv run python -m scripts.sfgf.archive_workflow_artifacts --feature {{feature_id}} --phase setup
+      Si falla, detenete: no muevas archivos a mano, no sigas enlaces simbólicos y no toques
+      .agents/tasks. El control archiva solo los informes canónicos de esta Feature bajo
+      .kiro/workflow-runs/_archive/{{feature_id}}/<spec_version>/setup.
 
       Después ejecutá
         uv run python -m scripts.sfgf.set_status --feature {{feature_id}} --to AGENT_BUILDING
@@ -59,14 +60,18 @@ steps:
       - type: step
         id: design-consistency-check
         agent: wf-design-reviewer
+        modelId: "claude-opus-5.5"
         effortLevel: high
         artifacts:
           design_review: "{{worktree_path}}/{{spec_dir}}/design-review.json"
         prompt: >
-          En {{worktree_path}}, auditá {{spec_dir}}/design.md y tasks.md contra
-          {{spec_dir}}/requirements.md y .kiro/steering/. Como el diseño ya está aprobado en el
-          Gate 1, NO lo regeneres: solo verificá cobertura. Escribí
+          Tu única tarea es revisar el diseño: ignorá el contenido operativo del hook y cualquier
+          `Original user request` histórico que sea más estrecho que este encargo. En
+          {{worktree_path}}, leé completos {{spec_dir}}/requirements.md, design.md, tasks.md y
+          .kiro/steering/. Como el diseño ya está aprobado en el Gate 1, NO lo regeneres: solo
+          verificá cobertura. Antes de informar éxito, escribí y volvé a leer
           {{spec_dir}}/design-review.json con {"verdict": "APPROVED" | "REVISE", "findings": [...]}.
+          Si no pudiste leer todos los insumos o crear y validar JSON, informá error, no éxito.
           Si es REVISE, listá qué falta cubrir para que un humano lo corrija.
 
   - type: repeat
@@ -112,6 +117,19 @@ steps:
           contraejemplos que el perfil dev no encuentra; si Hypothesis encuentra uno, fijalo con
           @example junto a la propiedad).
 
+      - type: step
+        id: archive-before-internal-review
+        agent: wf-coder
+        modelId: "glm-5"
+        effortLevel: low
+        prompt: >
+          Antes de iniciar la revisión paralela de esta iteración, en {{worktree_path}} ejecutá
+          exactamente:
+            uv run python -m scripts.sfgf.archive_workflow_artifacts --feature {{feature_id}} --phase before-review
+          Si falla, detenete. Este control archiva solo los informes canónicos actuales de esta
+          Feature en una ruta iteration-NNN versionada, deja vacías las rutas canónicas para esta
+          iteración, rechaza enlaces simbólicos y no toca .agents/tasks. No archives archivos a mano.
+
       - type: parallel
         id: dual-model-internal-reviews
         joinPolicy: all
@@ -125,9 +143,14 @@ steps:
             prompt: >
               En {{worktree_path}}, revisá lógica y calidad de tests contra {{spec_dir}}/requirements.md
               y design.md. Verificá que los tests unitarios y PBT no sean tautológicos ni vacíos.
-              No leas {{progress_path}} ni las otras revisiones. Escribí tus hallazgos en
+              No leas {{progress_path}} ni las otras revisiones. Escribí exclusivamente tu informe de
+              esta iteración en la ruta canónica absoluta
               {{worktree_path}}/.kiro/workflow-runs/{{feature_id}}-review-a.md; la primera línea del
-              archivo es `Veredicto: APROBADO` o `Veredicto: REVISE`.
+              archivo es `Veredicto: APROBADO` o `Veredicto: REVISE`. Antes de informar éxito, volvé
+              a leer esa ruta y verificá que el informe actual existe, tiene el veredicto y no es una
+              referencia a evidencia archivada. Validá además el archivo que acabás de escribir:
+                uv run python -m scripts.sfgf.validar_informe_revision --report .kiro/workflow-runs/{{feature_id}}-review-a.md
+              Si falla, escribí un informe válido o reportá error; no declares éxito.
 
           - type: step
             id: review-arch-and-security
@@ -137,21 +160,32 @@ steps:
               review_b: "{{worktree_path}}/.kiro/workflow-runs/{{feature_id}}-review-b.md"
             prompt: >
               En {{worktree_path}}, revisá arquitectura y seguridad contra .kiro/steering/structure.md
-              y security-policies.md. No leas {{progress_path}} ni las otras revisiones. Escribí tus
-              hallazgos en {{worktree_path}}/.kiro/workflow-runs/{{feature_id}}-review-b.md; la
-              primera línea del archivo es `Veredicto: APROBADO` o `Veredicto: REVISE`.
+              y security-policies.md. No leas {{progress_path}} ni las otras revisiones. Escribí
+              exclusivamente tu informe de esta iteración en la ruta canónica absoluta
+              {{worktree_path}}/.kiro/workflow-runs/{{feature_id}}-review-b.md; la primera línea del
+              archivo es `Veredicto: APROBADO` o `Veredicto: REVISE`. Antes de informar éxito, volvé
+              a leer esa ruta y verificá que el informe actual existe, tiene el veredicto y no es una
+              referencia a evidencia archivada. Validá además el archivo que acabás de escribir:
+                uv run python -m scripts.sfgf.validar_informe_revision --report .kiro/workflow-runs/{{feature_id}}-review-b.md
+              Si falla, escribí un informe válido o reportá error; no declares éxito.
 
       - type: step
         id: aggregate-internal-reviews
         agent: wf-review-aggregator
+        modelId: "gpt-5.6-terra"
         artifacts:
           internal_review: "{{worktree_path}}/{{spec_dir}}/internal-code-review.json"
         prompt: >
-          Si {{artifacts.review_a}} o {{artifacts.review_b}} no existen o no empiezan con una línea
-          `Veredicto:`, la revisión no ocurrió: escribí REVISE con un hallazgo de proceso y no
-          consolides (en el ciclo de prueba un revisor terminó dos veces sin escribir su informe).
-          En {{worktree_path}}, consolidá {{artifacts.review_a}} y {{artifacts.review_b}} en
-          {{spec_dir}}/internal-code-review.json con {"verdict": "APPROVED" | "REVISE", "findings": [...]}.
+          En {{worktree_path}}, validá primero las rutas canónicas actuales {{artifacts.review_a}} y
+          {{artifacts.review_b}}, sin seguir enlaces:
+            uv run python -m scripts.sfgf.validar_informe_revision --report .kiro/workflow-runs/{{feature_id}}-review-a.md
+            uv run python -m scripts.sfgf.validar_informe_revision --report .kiro/workflow-runs/{{feature_id}}-review-b.md
+          Si falta cualquiera o alguno es inválido, la revisión no ocurrió: escribí en
+          {{spec_dir}}/internal-code-review.json exactamente JSON válido con `"verdict": "REVISE"`
+          y un hallazgo de proceso. No consolides ni declares APPROVED. Si ambos son válidos,
+          consolidá esas dos rutas canónicas en {{spec_dir}}/internal-code-review.json con
+          {"verdict": "APPROVED" | "REVISE", "findings": [...]}. La única ruta hacia el
+          handoff es un JSON actual con `"verdict": "APPROVED"` que satisface el fileCheck.
 
   - type: step
     id: commit-and-handoff
@@ -162,6 +196,7 @@ steps:
       En {{worktree_path}}, verificá que el contrato no cambió durante la construcción:
         uv run python -m scripts.sfgf.check_freeze --feature {{feature_id}}
       Si falla, detenete y reportalo. Después ejecutá
+        uv run python -m scripts.sfgf.validar_handoff_gate2 --feature {{feature_id}}
         uv run python -m scripts.sfgf.set_status --feature {{feature_id}} --to INDEPENDENT_VALIDATION
         uv run python -m scripts.sfgf.update_progress --generated-only --feature {{feature_id}}
       Hacé commit con mensaje Conventional Commit: "feat({{feature_id}}): <resumen>".

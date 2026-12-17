@@ -1,0 +1,45 @@
+{
+  "verdict": "REVISE",
+  "findings": [
+    {
+      "id": "DR-01",
+      "severity": "HIGH",
+      "location": "design.md §3.1, RepositorioPersonas y límite transaccional; tasks.md Tasks 1.1, 3.1",
+      "problem": "El contrato RepositorioPersonas solo declara agregar() y confirmar(), pero AltaPersona.ejecutar debe llamar a rollback ante cualquier excepción, incluso si confirmar() falla. Un caso de uso tipado contra ese Protocol no puede invocar rollback sin romper el contrato de capas o el chequeo estricto de tipos.",
+      "evidence": "§3.1 declara def agregar(...) y def confirmar(...), y más abajo exige que AltaPersona.ejecutar llame a rollback ante cualquier excepción. No existe una operación de reversión en el Protocol ni una firma equivalente en el mapa de componentes.",
+      "correction": "Añadir la operación al puerto y usarla explícitamente desde el caso de uso: `class RepositorioPersonas(Protocol):\n    def agregar(self, persona: Persona) -> None: ...\n    def confirmar(self) -> None: ...\n    def revertir(self) -> None: ...  # Session.rollback()`; `RepositorioPersonasSQL.revertir()` delega en `session.rollback()`. En `ejecutar`, envolver agregar+confirmar en try/except, llamar una vez a revertir() en el except y relanzar. Ajustar los tests de commit fallido para verificar esa llamada y cero filas persistidas."
+    },
+    {
+      "id": "DR-02",
+      "severity": "HIGH",
+      "location": "design.md §§2, 3.2 y 4; tasks.md Tasks 2.1, 3.2 y 4.1",
+      "problem": "El diseño exige TestClient y una base SQLite en memoria nueva por ejemplo, pero no define la configuración del engine ni el ciclo de vida que comparten create_all y la sesión que atiende las peticiones. Con los valores por defecto de SQLAlchemy, `sqlite://` usa SingletonThreadPool: TestClient atiende en otro hilo y puede abrir otra base en memoria sin tablas. Por tanto las propiedades HTTP no tienen una base de prueba factible ni aislada según el contrato actual.",
+      "evidence": "La verificación local con SQLAlchemy instalado informa `SingletonThreadPool` tanto para `sqlite://` como para `sqlite:///:memory:`. El diseño solo exige `crear_engine(settings)` y `create_all`; no especifica `StaticPool`, `check_same_thread=False`, la URL de prueba, ni cómo se elimina/crea el esquema por ejemplo.",
+      "correction": "Definir un camino de prueba concreto. Por ejemplo, cuando `database_url` sea exactamente `sqlite://`, crear el engine con `connect_args={\"check_same_thread\": False}` y `poolclass=StaticPool`; antes de cada ejemplo crear todas las tablas y al terminar hacer `metadata.drop_all(engine)` y `engine.dispose()`. Declarar cómo `crear_app(settings=..., clock=...)` conserva ese mismo engine/sessionmaker para create_all, el wiring y TestClient. Mantener el URL por defecto de desarrollo separado (`sqlite:///./alta_personas.db`)."
+    },
+    {
+      "id": "DR-03",
+      "severity": "MEDIUM",
+      "location": "design.md §4 PROP-05 y §5, PII y logs",
+      "problem": "PROP-05 exige que después de crear la app y de cada petición todo logger registrado en `logging.Logger.manager.loggerDict` tenga `propagate=True` y no tenga handlers. La Feature no controla esos loggers globales, que pueden pertenecer a pytest, httpx, FastAPI u otras bibliotecas. Cumplir literalmente el requisito obliga a mutar el logging global del proceso de pruebas, lo que es ajeno al alcance y puede romper la captura de logs.",
+      "evidence": "§5 afirma que ningún logger usa `propagate=False` ni handlers propios, y PROP-05 lo convierte en una aserción sobre todos los loggers del proceso, no solo los configurados por alta_personas. El requisito funcional REQ-01.4 solo prohíbe que los registros emitidos por el sistema incluyan Datos de la Persona.",
+      "correction": "Acotar el contrato a los loggers configurados por la Feature: definir, por ejemplo, un único logger `alta_personas` sin handlers propios y con `propagate=True`; prohibir que el código bajo `src/alta_personas` configure otros handlers o `propagate=False`. En PROP-05 capturar el logger raíz y comprobar todos los LogRecord emitidos durante la petición, pero inspeccionar configuración solo de loggers cuyo nombre sea `alta_personas` o comience por `alta_personas.`."
+    },
+    {
+      "id": "DR-04",
+      "severity": "MEDIUM",
+      "location": "design.md §§2, 3.1 y 3.2; tasks.md Tasks 1.2 y 3.2",
+      "problem": "La composición por request está descrita solo en prosa. Faltan los contratos que conectan app, engine/sessionmaker, wiring, router y cierre de sesión. En particular, no se define quién crea y conserva el sessionmaker, la dependencia que cierra la sesión, ni cómo el router obtiene AltaPersona sin importar infraestructura. Eso deja varias implementaciones válidas, incluidas unas que reutilizan una sesión entre requests o que no la cierran, contra la regla de una sesión por request.",
+      "evidence": "El mapa dice que wiring arma `AltaPersona` con repositorio y sesión por request, y §3.1 dice que la sesión se cierra en finally, pero no declara ninguna firma de wiring/dependency ni un puerto de sesión. El contrato de API solo define `AltaPersona.__init__` y `ejecutar`.",
+      "correction": "Añadir contratos y propiedad de recursos. Por ejemplo: `def crear_sessionmaker(settings: Settings) -> sessionmaker[Session]: ...`; `def obtener_alta_persona(request: Request) -> Iterator[AltaPersona]:` abre `session = request.app.state.sessionmaker()`, produce `AltaPersona(RepositorioPersonasSQL(session), request.app.state.clock)` y ejecuta `session.close()` en `finally`; el router recibe el servicio mediante `Depends(obtener_alta_persona)`. `crear_app` debe crear engine/sessionmaker una vez, guardarlos en `app.state`, importar tables antes de `metadata.create_all(engine)` y disponer el engine al apagarse."
+    },
+    {
+      "id": "DR-05",
+      "severity": "NIT",
+      "location": "requirements.md encabezado y feature-meta.yaml lifecycle.gate_1_spec_signoff",
+      "problem": "El encabezado de requirements.md declara el Gate 1 como `PENDIENTE`, mientras que feature-meta.yaml registra firmas de cliente y arquitecto, `client_approved: true`, `architect_approved: true` y el mapa de producto lo marca SPEC_APPROVED. El estado visible de la especificación es contradictorio.",
+      "evidence": "El metadato además contiene un SHA-256 que coincide con el requirements.md actual, por lo que la contradicción no procede de una versión distinta del archivo.",
+      "correction": "Actualizar el encabezado de requirements.md para reflejar el estado de Gate 1 que sea autoritativo en el flujo, o corregir feature-meta.yaml y el mapa si Gate 1 sigue pendiente. Mantener ambos artefactos sincronizados."
+    }
+  ]
+}

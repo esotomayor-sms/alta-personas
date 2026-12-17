@@ -12,34 +12,44 @@ sizing:
   pbt_properties_count: 5
   waves_count: 4
 lifecycle:
-  status: SPEC_APPROVED
-  spec_version: 1.0.0
+  status: RELEASED
+  spec_version: 1.9.0
   ears_analysis_clean: true
-  requirements_sha256: df067596c497aace4f727551ac48dd6c68b3c505acb8e21fe8232aad1e20f8c7
+  requirements_sha256: 3fc04a683a4d22007b18d540008b13ffbe0b1910ce1345f0331b9064ecfee6c4
   gate_1_spec_signoff:
     client_approved: true
-    client_approver: Cliente de prueba (SIMULADO)
-    client_approved_at: '2026-12-11T19:45:23Z'
+    client_approver: Usuario autorizado
+    client_approved_at: '2026-12-12T02:02:43Z'
     architect_approved: true
     architect_approver: esotomayor-sms
-    architect_approved_at: '2026-12-11T19:45:24Z'
-    client_delegated_by: esotomayor-sms
-    client_evidence: ensayo del framework, sin cliente real
+    architect_approved_at: '2026-12-12T02:02:47Z'
     mode: delegado
+    client_delegated_by: esotomayor-sms
+    client_evidence: Autorización explícita del usuario en la solicitud de firmas Gate 1
   gate_2_antigravity_validation:
-    verdict: PENDING
-    attempts: 0
-    last_evaluated_commit: ''
-    last_report_path: ''
+    verdict: APPROVED
+    attempts: 6
+    last_evaluated_commit: ab9db916b8cc0fd54b2989f47b2713f154f55e84
+    last_report_path: 
+      .kiro/specs/FEAT-000-persona-alta/gate2-history/attempt-006-ab9db916b8cc0fd54b2989f47b2713f154f55e84/validation-report.json
+    gatekeeper_version: 0.4.8
+    infrastructure_observations:
+    - code: GEMINI_RESOURCE_EXHAUSTED
+      source_run: 49054077455
+      source_artifact_id: 16651222410
+      detail: Gemini devolvió 429 RESOURCE_EXHAUSTED durante la ejecución del Gatekeeper.
+      impact_on_verdict: La observación no reclasifica ni oculta el veredicto formal REJECTED.
   gate_3_client_uat:
-    accepted: false
-    accepted_by: ''
-    accepted_at:
-    merged_pr_url: ''
+    accepted: true
+    accepted_at: '2026-12-17T20:17:03Z'
+    receipt_ref: UAT-FEAT-000-001
+    receipt_sha256: 3cf213b1993cef64e365b519b5d1d69be2ba1991ea6bb9f4dc5b0b3d75047fdf
+    merged_pr_url: https://github.com/esotomayor-sms/alta-personas/pull/10
+  gate_3_client_uat_history: []
 telemetry:
   worktree_branch: feat/FEAT-000-persona-alta
   started_building_at:
-  completed_validation_at:
+  completed_validation_at: '2026-12-16T20:35:03+00:00'
   released_at:
   cycle_time_hours:
   human_interventions_count: 0

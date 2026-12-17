@@ -1,0 +1,334 @@
+{
+  "schema_version": "1.3",
+  "feature_id": "FEAT-000",
+  "spec_version": "1.9.0",
+  "evaluated_commit": "ab9db916b8cc0fd54b2989f47b2713f154f55e84",
+  "timestamp": "2026-12-16T20:35:03+00:00",
+  "validator_engine": "google-antigravity-sdk",
+  "gatekeeper_version": "0.4.8",
+  "mode": "full",
+  "pre_flight_checks_passed": true,
+  "pre_flight_results": [
+    {
+      "key": "ruff",
+      "label": "Linter (ruff)",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_s": 0.02489478100000042
+    },
+    {
+      "key": "format",
+      "label": "Formato (ruff format)",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_s": 0.023529480999968655
+    },
+    {
+      "key": "mypy",
+      "label": "Tipos (mypy)",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_s": 3.2357720959999483
+    },
+    {
+      "key": "architecture",
+      "label": "Fronteras de arquitectura",
+      "status": "PASS",
+      "exit_code": null,
+      "duration_s": 0.005438102000027811
+    },
+    {
+      "key": "tests",
+      "label": "Tests unitarios, de integración y PBT con cobertura",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_s": 53.47754482000005
+    },
+    {
+      "key": "bandit",
+      "label": "SAST (bandit)",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_s": 0.5427432449999969
+    },
+    {
+      "key": "pip-audit",
+      "label": "Dependencias vulnerables (pip-audit)",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_s": 3.208248741000034
+    }
+  ],
+  "verdict": "APPROVED",
+  "evaluation_classification": "FORMAL_EVALUATION",
+  "summary": {
+    "ears_requirements_total": 13,
+    "ears_requirements_verified": 13,
+    "ears_requirements_missing_or_partial": 0,
+    "pbt_properties_total": 5,
+    "pbt_properties_verified": 5,
+    "critical_count": 0,
+    "high_count": 0,
+    "medium_count": 0,
+    "low_count": 0,
+    "auditor_errors": 0
+  },
+  "requirements_traceability": [
+    {
+      "req_id": "REQ-01.1",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/modules/personas/presentation/router.py:130-213",
+        "src/alta_personas/modules/personas/presentation/schemas.py:19-94",
+        "src/alta_personas/modules/personas/application/alta_persona.py:28-66",
+        "src/alta_personas/modules/personas/infrastructure/repositorio_sql.py:23-60",
+        "src/alta_personas/modules/personas/infrastructure/tabla_personas.py:9-20"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp01IdaVuelta::test_alta_valida_ida_y_vuelta",
+        "tests/integration/test_persona_alta_api.py::TestAltaPersonaAPI::test_alta_persona_responde_201",
+        "tests/integration/test_persona_alta_api.py::TestAltaPersonaAPI::test_alta_sin_email",
+        "tests/integration/test_persona_alta_api.py::TestAltaPersonaAPI::test_pasaporte_valido",
+        "tests/unit/test_alta_persona_servicio.py::TestAltaPersona::test_alta_persona_crea_persona",
+        "tests/integration/test_cr_findings.py::TestCR13UnitPostconditions::test_alta_confirma_y_verifica_fila"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.2",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/modules/personas/application/alta_persona.py:48-77",
+        "src/alta_personas/modules/personas/application/dto.py:45-56",
+        "src/alta_personas/modules/personas/presentation/router.py:206-213"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp01IdaVuelta::test_alta_valida_ida_y_vuelta",
+        "tests/integration/test_persona_alta_api.py::TestAltaPersonaAPI::test_alta_persona_responde_201",
+        "tests/integration/test_persona_alta_api.py::TestAltaPersonaAPI::test_alta_sin_email",
+        "tests/unit/test_alta_persona_servicio.py::TestAltaPersona::test_alta_persona_crea_persona"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.3",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/modules/personas/infrastructure/tabla_personas.py:9-20",
+        "src/alta_personas/modules/personas/infrastructure/repositorio_sql.py:42-56",
+        "src/alta_personas/modules/personas/domain/persona.py:57-63",
+        "src/alta_personas/shared/web/problem.py:80-89"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp02UnicidadDocumento::test_secuencia_conserva_primera_alta",
+        "tests/properties/test_persona_alta_pbt.py::TestProp02UnicidadDocumento::test_mismo_numero_con_tipos_distintos_no_es_duplicado",
+        "tests/integration/test_persona_alta_api.py::TestAltaPersonaAPI::test_alta_duplicado_responde_409",
+        "tests/unit/test_alta_persona_servicio.py::TestAltaPersona::test_alta_persona_documento_duplicado_lanza_error"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.4",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/modules/personas/application/alta_persona.py:61-66",
+        "src/alta_personas/modules/personas/infrastructure/repositorio_sql.py:62-64"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp02UnicidadDocumento::test_secuencia_conserva_primera_alta",
+        "tests/integration/test_cr_findings.py::TestCR13UnitPostconditions::test_duplicado_conserva_primera_fila"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.5",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/modules/personas/presentation/router.py:36-193",
+        "src/alta_personas/modules/personas/presentation/schemas.py:19-94",
+        "src/alta_personas/modules/personas/domain/persona.py:48-54",
+        "src/alta_personas/modules/personas/domain/persona.py:66-83",
+        "src/alta_personas/shared/web/problem.py:80-89"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp03MayoriaEdad::test_umbral_de_mayoria_de_edad",
+        "tests/properties/test_persona_alta_pbt.py::TestProp04RechazoSinMutacion::test_familias_invalidas_no_mutan_ni_reflejan",
+        "tests/integration/test_persona_alta_api.py::TestAltaPersonaAPI::test_entrada_invalida_responde_422",
+        "tests/integration/test_persona_alta_api.py::TestAltaPersonaAPI::test_menor_de_edad_responde_422",
+        "tests/integration/test_remediacion_gate2.py::TestPrecedenciaConDuplicado::test_menor_de_edad_con_documento_duplicado_responde_422",
+        "tests/integration/test_remediacion_gate2.py::TestPrecedenciaConDuplicado::test_entrada_invalida_con_documento_duplicado_responde_422"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.6",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/modules/personas/presentation/router.py:139-193",
+        "src/alta_personas/modules/personas/application/alta_persona.py:45-63"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp03MayoriaEdad::test_umbral_de_mayoria_de_edad",
+        "tests/properties/test_persona_alta_pbt.py::TestProp04RechazoSinMutacion::test_familias_invalidas_no_mutan_ni_reflejan",
+        "tests/integration/test_remediacion_gate2.py::TestPrecedenciaConDuplicado::test_menor_de_edad_con_documento_duplicado_responde_422",
+        "tests/integration/test_remediacion_gate2.py::TestPrecedenciaConDuplicado::test_entrada_invalida_con_documento_duplicado_responde_422"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.7",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/shared/web/problem.py:28-49",
+        "src/alta_personas/shared/web/problem.py:80-89",
+        "src/alta_personas/modules/personas/presentation/router.py:42-72",
+        "src/alta_personas/modules/personas/presentation/router.py:146-193",
+        "src/alta_personas/modules/personas/domain/persona.py:48-54"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp04RechazoSinMutacion::test_familias_invalidas_no_mutan_ni_reflejan"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.8",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/shared/web/correlation.py:104-116",
+        "src/alta_personas/shared/web/correlation.py:159-164",
+        "src/alta_personas/shared/web/problem.py:52-63",
+        "src/alta_personas/shared/db.py:48-53",
+        "src/alta_personas/modules/personas/domain/persona.py:43-45"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp05DatosPersonalesFueraLogs::test_datos_personales_fuera_de_logs_y_errores",
+        "tests/integration/test_persona_alta_api.py::TestLogsSinDatos::test_log_no_contiene_datos_personales",
+        "tests/integration/test_cr_findings.py::TestCR05PathTemplateFallback::test_ruta_no_resuelta_usa_etiqueta_constante",
+        "tests/unit/test_persona_dominio.py::TestPersona::test_repr_no_contiene_datos_personales"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.9",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/shared/web/problem.py:28-49",
+        "src/alta_personas/shared/web/problem.py:66-120",
+        "src/alta_personas/shared/web/correlation.py:86-102",
+        "src/alta_personas/modules/personas/domain/persona.py:48-63"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp05DatosPersonalesFueraLogs::test_datos_personales_fuera_de_logs_y_errores",
+        "tests/integration/test_persona_alta_api.py::TestAltaPersonaAPI::test_datos_no_aparecen_en_error_409",
+        "tests/integration/test_cr_findings.py::TestCR16MissingCases::test_404_no_refleja_query_ni_headers",
+        "tests/integration/test_cr_findings.py::TestCR16MissingCases::test_405_no_refleja_datos"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.10",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/shared/web/problem.py:44-49",
+        "src/alta_personas/shared/web/correlation.py:35-61"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp05DatosPersonalesFueraLogs::test_datos_personales_fuera_de_logs_y_errores",
+        "tests/integration/test_persona_alta_api.py::TestCorrelacionPeticiones::test_correlation_id_ignora_enviado",
+        "tests/integration/test_cr_findings.py::TestCR16MissingCases::test_404_no_refleja_query_ni_headers",
+        "tests/integration/test_remediacion_gate2.py::Test405Y413ConAllow::test_405_no_refleja_en_cuerpo_encabezados_ni_logs"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.11",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/shared/web/correlation.py:72-82",
+        "src/alta_personas/shared/web/problem.py:52-74",
+        "src/alta_personas/shared/web/problem.py:114-120"
+      ],
+      "test_refs": [
+        "tests/integration/test_cr_findings.py::TestCR05LogOn500::test_500_emite_log_con_correlation_id",
+        "tests/integration/test_cr_findings.py::TestCR15Forced500Errors::test_falla_inesperada_revierte_y_responde_500_seguro",
+        "tests/integration/test_cr_findings.py::TestCR15Forced500Errors::test_integrity_error_de_clave_primaria_responde_500_y_no_agrega_fila",
+        "tests/integration/test_remediacion_gate2.py::TestErrorInternoNoLlegaAlServidorASGI::test_falla_inesperada_no_se_relanza_ni_registra_traceback",
+        "tests/integration/test_asgi_operational.py::test_500_bajo_uvicorn_no_registra_traceback_ni_mensaje"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.12",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/modules/personas/application/alta_persona.py:61-66",
+        "src/alta_personas/modules/personas/infrastructure/repositorio_sql.py:62-64"
+      ],
+      "test_refs": [
+        "tests/unit/test_alta_persona_servicio.py::TestAltaPersona::test_alta_persona_error_revierte",
+        "tests/unit/test_alta_persona_servicio.py::TestAltaPersona::test_alta_persona_error_no_persiste",
+        "tests/integration/test_cr_findings.py::TestCR15Forced500Errors::test_falla_inesperada_revierte_y_responde_500_seguro",
+        "tests/integration/test_cr_findings.py::TestCR15Forced500Errors::test_integrity_error_de_clave_primaria_responde_500_y_no_agrega_fila"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.13",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "docs/uvicorn-command.md:1-5",
+        "src/alta_personas/main.py:1-6",
+        "src/alta_personas/app.py:65-73"
+      ],
+      "test_refs": [
+        "tests/integration/test_asgi_operational.py::test_comando_uvicorn_sirve_sin_logs_de_acceso_ni_telemetria_externa"
+      ],
+      "gap_description": null
+    }
+  ],
+  "pbt_properties": [
+    {
+      "prop_id": "PROP-01",
+      "status": "VERIFIED",
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp01IdaVuelta::test_alta_valida_ida_y_vuelta",
+        "tests/properties/test_persona_alta_pbt.py::TestProp01IdaVuelta::test_limite_bisiesto_no_incluye_adulto_del_dia_siguiente"
+      ],
+      "notes": null
+    },
+    {
+      "prop_id": "PROP-02",
+      "status": "VERIFIED",
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp02UnicidadDocumento::test_secuencia_conserva_primera_alta",
+        "tests/properties/test_persona_alta_pbt.py::TestProp02UnicidadDocumento::test_mismo_numero_con_tipos_distintos_no_es_duplicado"
+      ],
+      "notes": null
+    },
+    {
+      "prop_id": "PROP-03",
+      "status": "VERIFIED",
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp03MayoriaEdad::test_umbral_de_mayoria_de_edad"
+      ],
+      "notes": null
+    },
+    {
+      "prop_id": "PROP-04",
+      "status": "VERIFIED",
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp04RechazoSinMutacion::test_familias_invalidas_no_mutan_ni_reflejan"
+      ],
+      "notes": null
+    },
+    {
+      "prop_id": "PROP-05",
+      "status": "VERIFIED",
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp05DatosPersonalesFueraLogs::test_datos_personales_fuera_de_logs_y_errores"
+      ],
+      "notes": null
+    }
+  ],
+  "findings": []
+}

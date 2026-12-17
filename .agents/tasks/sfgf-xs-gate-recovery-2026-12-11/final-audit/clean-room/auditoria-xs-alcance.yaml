@@ -1,0 +1,51 @@
+# Alcance congelado para la auditoría spec-only XS. No es una firma ni una aprobación.
+version: 2
+feature_id: FEAT-000
+clausulas_funcionales:
+  - REQ-01.1
+  - REQ-01.2
+  - REQ-01.3
+  - REQ-01.4
+  - REQ-01.5
+  - REQ-01.6
+  - REQ-01.7
+  - REQ-01.8
+  - REQ-01.9
+  - REQ-01.10
+  - REQ-01.11
+  - REQ-01.12
+decisiones_aprobadas:
+  - id: DEC-XS-01
+    fuente: requirements.md y design.md, versión 1.9.0
+    clausulas:
+      - REQ-01.1
+      - REQ-01.2
+      - REQ-01.3
+      - REQ-01.4
+      - REQ-01.5
+      - REQ-01.6
+      - REQ-01.7
+      - REQ-01.8
+      - REQ-01.9
+      - REQ-01.10
+      - REQ-01.11
+      - REQ-01.12
+    decision: >-
+      El comportamiento funcional de estas cláusulas está cerrado para la auditoría final XS.
+      Una recomendación no lo modifica ni abre un Change Request.
+regla_de_bloqueo: >-
+  Solo una CONTRADICCION_DIRECTA CRITICAL o HIGH contra una decision_aprobada, que cite solo
+  clausulas_funcionales y dos pasajes distintos de requirements.md reproducidos literalmente, puede
+  contar como bloqueante para Gate 1. FUNCIONAL y PLATAFORMA son recomendaciones no bloqueantes;
+  la segunda se registra como deuda y no exige cambiar la spec.
+deudas_de_plataforma:
+  - id: DEUDA-XS-01
+    tema: ASGI, access logs y telemetría externa
+    riesgo: La evidencia operacional de la plataforma no está delimitada por el contrato XS.
+    origen: REQ-01.13 y auditoría v1.9.0
+    siguiente_destino: Baseline de plataforma o Feature posterior decidida por el Spec Architect.
+  - id: DEUDA-XS-02
+    tema: Garantías operacionales de protocolo, despliegue y observabilidad
+    riesgo: Requiere una decisión transversal que excede el Alta de Persona.
+    origen: Rondas de auditoría Gate 1 v1.2.0 a v1.9.0
+    siguiente_destino: Backlog de plataforma; no ampliar FEAT-000.

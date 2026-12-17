@@ -63,6 +63,6 @@
   - **Requisitos**: Todos (`REQ-01.*`, `REQ-02.*`, `REQ-SEC-01`, `REQ-PERF-01`)
   - **Dependencias**: Task 3.3
 
-- [ ] **Task 4.2**: Ejecutar verificación integral de calidad local (`ruff`, `mypy`, `pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85`) y actualizar `feature-meta.yaml` a `INDEPENDENT_VALIDATION`
-  - **Comando**: `uv run ruff check . && uv run mypy src tests && uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85`
+- [ ] **Task 4.2**: Ejecutar verificación integral de calidad local y validar el handoff antes de cambiar a `INDEPENDENT_VALIDATION`
+  - **Comandos**: `uv run ruff check . && uv run mypy src && uv run pytest --hypothesis-profile=gate --cov=src --cov-fail-under=85`; después `uv run python -m scripts.sfgf.check_freeze --feature FEAT-XXX`, `uv run python -m scripts.sfgf.validar_handoff_gate2 --feature FEAT-XXX` y `uv run python -m scripts.sfgf.set_status --feature FEAT-XXX --to INDEPENDENT_VALIDATION`
   - **Dependencias**: Task 4.1

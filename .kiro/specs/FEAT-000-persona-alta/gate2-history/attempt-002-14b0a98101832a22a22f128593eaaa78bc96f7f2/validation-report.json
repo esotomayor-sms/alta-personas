@@ -1,0 +1,441 @@
+{
+  "schema_version": "1.2",
+  "feature_id": "FEAT-000",
+  "spec_version": "1.9.0",
+  "evaluated_commit": "14b0a98101832a22a22f128593eaaa78bc96f7f2",
+  "timestamp": "2026-12-13T04:01:45+00:00",
+  "validator_engine": "google-antigravity-sdk",
+  "gatekeeper_version": "0.4.0",
+  "mode": "full",
+  "pre_flight_checks_passed": true,
+  "pre_flight_results": [
+    {
+      "key": "ruff",
+      "label": "Linter (ruff)",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_s": 0.06286194100000131
+    },
+    {
+      "key": "format",
+      "label": "Formato (ruff format)",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_s": 0.0254423430000017
+    },
+    {
+      "key": "mypy",
+      "label": "Tipos (mypy)",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_s": 3.550727716000001
+    },
+    {
+      "key": "architecture",
+      "label": "Fronteras de arquitectura",
+      "status": "PASS",
+      "exit_code": null,
+      "duration_s": 0.006269799000001797
+    },
+    {
+      "key": "tests",
+      "label": "Tests unitarios, de integración y PBT con cobertura",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_s": 44.44726164
+    },
+    {
+      "key": "bandit",
+      "label": "SAST (bandit)",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_s": 0.5492487559999972
+    },
+    {
+      "key": "pip-audit",
+      "label": "Dependencias vulnerables (pip-audit)",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_s": 2.5989214470000093
+    }
+  ],
+  "verdict": "REJECTED",
+  "summary": {
+    "ears_requirements_total": 13,
+    "ears_requirements_verified": 12,
+    "ears_requirements_missing_or_partial": 1,
+    "pbt_properties_total": 5,
+    "pbt_properties_verified": 3,
+    "critical_count": 3,
+    "high_count": 6,
+    "medium_count": 1,
+    "low_count": 2,
+    "auditor_errors": 0
+  },
+  "requirements_traceability": [
+    {
+      "req_id": "REQ-01.1",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/modules/personas/application/alta_persona.py:28-78",
+        "src/alta_personas/modules/personas/infrastructure/repositorio_sql.py:23-57",
+        "src/alta_personas/modules/personas/presentation/router.py:125-217"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::test_alta_valida_ida_y_vuelta",
+        "tests/integration/test_persona_alta_api.py::test_alta_persona_responde_201",
+        "tests/unit/test_alta_persona_servicio.py::test_alta_persona_crea_persona"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.2",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/modules/personas/application/alta_persona.py:48-77",
+        "src/alta_personas/modules/personas/presentation/router.py:212-216"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::test_alta_valida_ida_y_vuelta",
+        "tests/integration/test_persona_alta_api.py::test_alta_persona_responde_201"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.3",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/modules/personas/domain/persona.py:57-64",
+        "src/alta_personas/modules/personas/infrastructure/repositorio_sql.py:45-56",
+        "src/alta_personas/modules/personas/infrastructure/tabla_personas.py:9-20"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::test_secuencia_conserva_primera_alta",
+        "tests/integration/test_persona_alta_api.py::test_alta_duplicado_responde_409",
+        "tests/unit/test_alta_persona_servicio.py::test_alta_persona_documento_duplicado_lanza_error"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.4",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/modules/personas/application/alta_persona.py:61-66",
+        "src/alta_personas/modules/personas/infrastructure/repositorio_sql.py:62-64"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::test_secuencia_conserva_primera_alta",
+        "tests/integration/test_cr_findings.py::test_duplicado_conserva_primera_fila"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.5",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/modules/personas/presentation/router.py:33-95",
+        "src/alta_personas/modules/personas/presentation/router.py:133-196",
+        "src/alta_personas/modules/personas/presentation/schemas.py:19-95",
+        "src/alta_personas/modules/personas/domain/persona.py:48-55",
+        "src/alta_personas/modules/personas/domain/persona.py:66-84"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::test_umbral_de_mayoria_de_edad",
+        "tests/properties/test_persona_alta_pbt.py::test_familias_invalidas_no_mutan_ni_reflejan",
+        "tests/integration/test_persona_alta_api.py::test_entrada_invalida_responde_422",
+        "tests/integration/test_persona_alta_api.py::test_menor_de_edad_responde_422",
+        "tests/integration/test_persona_alta_api.py::test_content_type_invalido_responde_422",
+        "tests/integration/test_persona_alta_api.py::test_content_type_ausente_responde_422"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.6",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/modules/personas/presentation/router.py:133-196",
+        "src/alta_personas/modules/personas/application/alta_persona.py:45"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::test_umbral_de_mayoria_de_edad",
+        "tests/properties/test_persona_alta_pbt.py::test_familias_invalidas_no_mutan_ni_reflejan"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.7",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/modules/personas/presentation/router.py:39-45",
+        "src/alta_personas/modules/personas/presentation/router.py:165-171",
+        "src/alta_personas/modules/personas/presentation/router.py:177-183",
+        "src/alta_personas/shared/web/problem.py:28-49"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::test_familias_invalidas_no_mutan_ni_reflejan"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.8",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/shared/web/correlation.py:93-105",
+        "src/alta_personas/shared/web/problem.py:88-97",
+        "src/alta_personas/modules/personas/domain/persona.py:43-45",
+        "src/alta_personas/shared/db.py:50-55"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::test_datos_personales_fuera_de_logs_y_errores",
+        "tests/integration/test_persona_alta_api.py::test_log_no_contiene_datos_personales",
+        "tests/unit/test_persona_dominio.py::test_repr_no_contiene_datos_personales",
+        "tests/integration/test_cr_findings.py::test_log_contiene_campos_extra_correctos"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.9",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/shared/web/problem.py:28-49",
+        "src/alta_personas/shared/web/problem.py:54-104",
+        "src/alta_personas/shared/web/correlation.py:84-91"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::test_datos_personales_fuera_de_logs_y_errores",
+        "tests/integration/test_persona_alta_api.py::test_datos_no_aparecen_en_error_409"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.10",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/shared/web/problem.py:47",
+        "src/alta_personas/shared/web/correlation.py:49-57"
+      ],
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::test_datos_personales_fuera_de_logs_y_errores",
+        "tests/integration/test_cr_findings.py::test_404_no_refleja_query_ni_headers",
+        "tests/integration/test_cr_findings.py::test_405_no_refleja_datos"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.11",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/shared/web/problem.py:87-104",
+        "src/alta_personas/modules/personas/application/alta_persona.py:61-66"
+      ],
+      "test_refs": [
+        "tests/integration/test_cr_findings.py::test_falla_inesperada_revierte_y_responde_500_seguro",
+        "tests/integration/test_cr_findings.py::test_integrity_error_de_clave_primaria_responde_500_y_no_agrega_fila"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.12",
+      "status": "VERIFIED",
+      "implementation_refs": [
+        "src/alta_personas/modules/personas/application/alta_persona.py:61-66",
+        "src/alta_personas/modules/personas/infrastructure/repositorio_sql.py:62-64"
+      ],
+      "test_refs": [
+        "tests/unit/test_alta_persona_servicio.py::test_alta_persona_error_revierte",
+        "tests/unit/test_alta_persona_servicio.py::test_alta_persona_error_no_persiste",
+        "tests/integration/test_cr_findings.py::test_falla_inesperada_revierte_y_responde_500_seguro",
+        "tests/integration/test_cr_findings.py::test_integrity_error_de_clave_primaria_responde_500_y_no_agrega_fila"
+      ],
+      "gap_description": null
+    },
+    {
+      "req_id": "REQ-01.13",
+      "status": "PARTIAL",
+      "implementation_refs": [
+        "src/alta_personas/app.py:65-73"
+      ],
+      "test_refs": [
+        "tests/integration/test_asgi_operational.py::test_comando_uvicorn_sirve_sin_logs_de_acceso_ni_telemetria_externa"
+      ],
+      "gap_description": "El archivo comprometido en design.md §2 (línea 38) 'docs/uvicorn-command.md' no existe en el clean-room. Como consecuencia, el test operacional tests/integration/test_asgi_operational.py::test_comando_uvicorn_sirve_sin_logs_de_acceso_ni_telemetria_externa falla con FileNotFoundError y no es posible verificar la configuración de despliegue ASGI con access log deshabilitado y sin telemetría externa exigida por REQ-01.13."
+    }
+  ],
+  "pbt_properties": [
+    {
+      "prop_id": "PROP-01",
+      "status": "VERIFIED",
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp01IdaVuelta::test_alta_valida_ida_y_vuelta",
+        "tests/properties/test_persona_alta_pbt.py::TestProp01IdaVuelta::test_limite_bisiesto_no_incluye_adulto_del_dia_siguiente"
+      ],
+      "notes": null
+    },
+    {
+      "prop_id": "PROP-02",
+      "status": "VERIFIED",
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp02UnicidadDocumento::test_secuencia_conserva_primera_alta"
+      ],
+      "notes": null
+    },
+    {
+      "prop_id": "PROP-03",
+      "status": "WEAK",
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp03MayoriaEdad::test_umbral_de_mayoria_de_edad"
+      ],
+      "notes": "La estrategia @given omite el muestreo en la ventana de +/-3 días respecto al umbral de mayoría de edad exigido por design.md §4, reduciendo la probabilidad de evaluar dinámicamente la frontera a un nivel estadísticamente despreciable."
+    },
+    {
+      "prop_id": "PROP-04",
+      "status": "WEAK",
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp04RechazoSinMutacion::test_familias_invalidas_no_mutan_ni_reflejan"
+      ],
+      "notes": "Las mutaciones invalidas usan alfabetos triviales fijos y _solicitud_invalida no inserta el marcador M en el valor del campo inválido sino en campos válidos, por lo que la aserción de no-reflexión no verifica el valor inválido."
+    },
+    {
+      "prop_id": "PROP-05",
+      "status": "VERIFIED",
+      "test_refs": [
+        "tests/properties/test_persona_alta_pbt.py::TestProp05DatosPersonalesFueraLogs::test_datos_personales_fuera_de_logs_y_errores"
+      ],
+      "notes": null
+    }
+  ],
+  "findings": [
+    {
+      "id": "GK-REFS-001",
+      "dimension": "GATEKEEPER",
+      "severity": "HIGH",
+      "related_req_or_rule": "referencias",
+      "file": "gatekeeper",
+      "lines": null,
+      "title": "Referencias de los auditores que no existen en el clean-room",
+      "evidence": "12 con referencias inexistentes. REQ-01.1: 'src/alta_personas/modules/personas/application/alta_persona.py:28-78': fuera de rango (src/alta_personas/modules/personas/application/alta_persona.py tiene 77 líneas); 'tests/properties/test_persona_alta_pbt.py::test_alta_valida_ida_y_vuelta': tests/properties/test_persona_alta_pbt.py no define test_alta_valida_ida_y_vuelta; 'tests/integration/test_persona_alta_api.py::test_alta_persona_responde_201': tests/integration/test_persona_alta_api.py no define test_alta_persona_responde_201; 'tests/unit/test_alta_persona_servicio.py::test_alta_persona_crea_persona': tests/unit/test_alta_persona_servicio.py no define test_alta_persona_crea_persona; REQ-01.2: 'tests/properties/test_persona_alta_pbt.py::test_alta_valida_ida_y_vuelta': tests/properties/test_persona_alta_pbt.py no define test_alta_valida_ida_y_vuelta; 'tests/integration/test_persona_alta_api.py::test_alta_persona_responde_201': tests/integration/test_persona_alta_api.py no define test_alta_persona_responde_201; REQ-01.3: 'tests/properties/test_persona_alta_pbt.py::test_secuencia_conserva_primera_alta': tests/properties/test_persona_alta_pbt.py no define test_secuencia_conserva_primera_alta; 'tests/integration/test_persona_alta_api.py::test_alta_duplicado_responde_409': tests/integration/test_persona_alta_api.py no define test_alta_duplicado_responde_409; 'tests/unit/test_alta_per",
+      "remediation_instruction": "Un veredicto sin evidencia verificable no es confiable: volver a ejecutar los auditores. Si el auditor cita archivos que existen, revisar que el clean-room los incluya."
+    },
+    {
+      "id": "GK-TRACE-001",
+      "dimension": "GATEKEEPER",
+      "severity": "CRITICAL",
+      "related_req_or_rule": "REQ-01.13",
+      "file": "spec",
+      "lines": null,
+      "title": "Cláusula REQ-01.13 en estado PARTIAL",
+      "evidence": "El archivo comprometido en design.md §2 (línea 38) 'docs/uvicorn-command.md' no existe en el clean-room. Como consecuencia, el test operacional tests/integration/test_asgi_operational.py::test_comando_uvicorn_sirve_sin_logs_de_acceso_ni_telemetria_externa falla con FileNotFoundError y no es posible verificar la configuración de despliegue ASGI con access log deshabilitado y sin telemetría externa exigida por REQ-01.13.",
+      "remediation_instruction": "Implementar la cláusula y agregar un test que falle si se rompe."
+    },
+    {
+      "id": "GK-PROP-001",
+      "dimension": "GATEKEEPER",
+      "severity": "HIGH",
+      "related_req_or_rule": "PROP-03",
+      "file": "spec",
+      "lines": null,
+      "title": "Propiedad PROP-03 en estado WEAK",
+      "evidence": "La estrategia @given omite el muestreo en la ventana de +/-3 días respecto al umbral de mayoría de edad exigido por design.md §4, reduciendo la probabilidad de evaluar dinámicamente la frontera a un nivel estadísticamente despreciable.",
+      "remediation_instruction": "Escribir o reforzar el test de propiedad con generadores del dominio declarado."
+    },
+    {
+      "id": "GK-PROP-002",
+      "dimension": "GATEKEEPER",
+      "severity": "HIGH",
+      "related_req_or_rule": "PROP-04",
+      "file": "spec",
+      "lines": null,
+      "title": "Propiedad PROP-04 en estado WEAK",
+      "evidence": "Las mutaciones invalidas usan alfabetos triviales fijos y _solicitud_invalida no inserta el marcador M en el valor del campo inválido sino en campos válidos, por lo que la aserción de no-reflexión no verifica el valor inválido.",
+      "remediation_instruction": "Escribir o reforzar el test de propiedad con generadores del dominio declarado."
+    },
+    {
+      "id": "AGY-FUNC-001",
+      "dimension": "FUNCTIONAL_SPEC",
+      "severity": "CRITICAL",
+      "related_req_or_rule": "REQ-01.13",
+      "file": "docs/uvicorn-command.md",
+      "lines": null,
+      "title": "Archivo de configuración de despliegue docs/uvicorn-command.md ausente en clean-room",
+      "evidence": "El archivo docs/uvicorn-command.md comprometido en design.md línea 38 para la configuración y documentación de despliegue de Uvicorn no existe en el workspace. Debido a esto, la prueba operacional tests/integration/test_asgi_operational.py::test_comando_uvicorn_sirve_sin_logs_de_acceso_ni_telemetria_externa falla en la línea 21 con FileNotFoundError: [Errno 2] No such file or directory: '/tmp/.../docs/uvicorn-command.md', incumpliendo la verificación operacional exigida por la cláusula EARS REQ-01.13.",
+      "remediation_instruction": "Crear el archivo docs/uvicorn-command.md documentando el comando de arranque 'uvicorn alta_personas.main:app --no-access-log' y especificando la exclusión de telemetría externa según lo estipulado en design.md y REQ-01.13."
+    },
+    {
+      "id": "AGY-FUNC-002",
+      "dimension": "FUNCTIONAL_SPEC",
+      "severity": "LOW",
+      "related_req_or_rule": "cleanroom",
+      "file": "tests/unit/test_xs_audit_scope.py",
+      "lines": "1-18",
+      "title": "Tests de herramientas de plataforma SF-GF presentes en tests/unit/ causan fallos de colección",
+      "evidence": "Se encuentran 9 archivos de test en tests/unit/ (test_archive_workflow_artifacts.py, test_gen_feature_map.py, test_new_feature.py, test_registrar_gate2.py, test_showcase.py, test_validar_handoff_gate2.py, test_validar_informe_revision.py, test_validar_workflow.py, test_xs_audit_scope.py) que corresponden a scripts de tooling de la plataforma SF-GF (scripts.sfgf). Al no existir la carpeta scripts/ en el clean-room, la ejecución global 'uv run pytest' se interrumpe durante la colección con ModuleNotFoundError: No module named 'scripts'.",
+      "remediation_instruction": "Eliminar o reubicar fuera de tests/unit/ los 9 archivos de test pertenecientes al tooling de SF-GF, o configurar testpaths en pyproject.toml para acotar la ejecución a las pruebas de la Feature."
+    },
+    {
+      "id": "AGY-QUAL-001",
+      "dimension": "QUALITY_ARCH",
+      "severity": "HIGH",
+      "related_req_or_rule": "REQ-01.7",
+      "file": "tests/properties/test_persona_alta_pbt.py",
+      "lines": "436-471",
+      "title": "PROP-04 no inyecta el marcador de no-reflexión en los valores de campos inválidos",
+      "evidence": "En design.md §4 (PROP-04) se exige que la entrada inválida 'contiene un marcador M (en el valor de un campo inválido, como cada una de las seis claves permitidas o como clave extra o como nombre o valor de un parámetro de query)' para comprobar que no se refleje. En _solicitud_invalida (líneas 436-471), cuando la mutación es tipo_documento, numero_documento, fecha o email, el valor mutado se asigna directamente desde _mutaciones_invalidas (e.g. 'dni', 'x', 'sin-arroba') sin contener el marcador M; el marcador solo se preserva en los campos válidos nombre y apellido. Consecuentemente, assert marcador not in response.text en _assert_problem no verifica la ausencia de reflexión del valor del campo inválido en la respuesta 422.",
+      "remediation_instruction": "Modificar _solicitud_invalida en tests/properties/test_persona_alta_pbt.py para que en las familias de campos inválidos el valor asignado incorpore el marcador M (o se verifique explícitamente la ausencia del valor inválido en response.text)."
+    },
+    {
+      "id": "AGY-QUAL-002",
+      "dimension": "QUALITY_ARCH",
+      "severity": "HIGH",
+      "related_req_or_rule": "PROP-03",
+      "file": "tests/properties/test_persona_alta_pbt.py",
+      "lines": "297-301",
+      "title": "Estrategia de generación de PROP-03 omite la distribución de frontera de +/-3 días",
+      "evidence": "design.md §4 define para PROP-03 la estrategia: 'fecha_nacimiento: st.one_of de fechas uniformes en [1900-01-01, 9999-12-31] (...) y de fechas a +/-3 días del umbral de Hoy'. En test_umbral_de_mayoria_de_edad (línea 299), la estrategia únicamente genera fechas uniformes con st.dates(min_value=date(1900, 1, 1), max_value=date(9999, 12, 31)). Al muestrear uniformemente sobre 8.000 años, la probabilidad de que una fecha caiga cerca de la frontera de 18 años es ~0.0002%, omitiendo la verificación aleatoria de la invariante en el umbral crítico y limitándola a los ejemplos estáticos.",
+      "remediation_instruction": "Actualizar la estrategia @given de test_umbral_de_mayoria_de_edad en tests/properties/test_persona_alta_pbt.py para combinar mediante st.data() o estrategia compuesta st.one_of entre fechas uniformes [1900-01-01, 9999-12-31] y fechas a +/-3 días del umbral de mayoría de edad de hoy."
+    },
+    {
+      "id": "AGY-QUAL-003",
+      "dimension": "QUALITY_ARCH",
+      "severity": "MEDIUM",
+      "related_req_or_rule": "REQ-01.4",
+      "file": "tests/unit/test_alta_persona_servicio.py",
+      "lines": "154-169",
+      "title": "test_alta_persona_error_revierte no verifica la invocación a revertir",
+      "evidence": "En tests/unit/test_alta_persona_servicio.py líneas 154-169, test_alta_persona_error_revierte documenta 'AltaPersona llama a revertir si hay error en confirmar', pero tras ejecutar con patch.object(repositorio, 'confirmar', side_effect=RuntimeError('Error')) solo comprueba with pytest.raises(RuntimeError). No incluye ninguna aserción sobre repositorio.revertir ni verifica que el rollback haya ocurrido.",
+      "remediation_instruction": "Agregar en test_alta_persona_error_revierte un spy o mock sobre repositorio.revertir y asertar assert repositorio.revertir.call_count == 1 tras la captura de la excepción."
+    },
+    {
+      "id": "AGY-QUAL-004",
+      "dimension": "QUALITY_ARCH",
+      "severity": "HIGH",
+      "related_req_or_rule": "REQ-01.13",
+      "file": "tests/integration/test_asgi_operational.py",
+      "lines": "20-24",
+      "title": "Prueba operacional falla por ausencia de docs/uvicorn-command.md",
+      "evidence": "design.md §2 y REQ-01.13 estipulan el archivo docs/uvicorn-command.md como artefacto versionado del comando Uvicorn con --no-access-log sin telemetría externa. En tests/integration/test_asgi_operational.py líneas 20-24, la prueba operacional intenta leer (root / 'docs' / 'uvicorn-command.md'), fallando con FileNotFoundError debido a que dicho archivo no existe en el repositorio.",
+      "remediation_instruction": "Crear el archivo docs/uvicorn-command.md conteniendo la documentación del comando 'uvicorn alta_personas.main:app --no-access-log' y la declaración de ausencia de telemetría externa requerida por la prueba."
+    },
+    {
+      "id": "AGY-QUAL-005",
+      "dimension": "QUALITY_ARCH",
+      "severity": "LOW",
+      "related_req_or_rule": "cleanroom",
+      "file": "tests/unit/test_archive_workflow_artifacts.py",
+      "lines": "10-12",
+      "title": "Artefactos de test del workflow SF-GF residuales en tests/unit/",
+      "evidence": "Se identificaron 9 archivos de test en tests/unit/ ajenos al módulo de la feature: test_archive_workflow_artifacts.py, test_gen_feature_map.py, test_new_feature.py, test_registrar_gate2.py, test_showcase.py, test_validar_handoff_gate2.py, test_validar_informe_revision.py, test_validar_workflow.py y test_xs_audit_scope.py. Todos importan scripts.sfgf (inexistente en clean-room), impidiendo la ejecución limpia de pytest sin filtros.",
+      "remediation_instruction": "Eliminar de tests/unit/ los tests residuales correspondientes a scripts.sfgf para permitir la recolección global de la suite de la feature sin errores."
+    },
+    {
+      "id": "AGY-SEC-001",
+      "dimension": "SECURITY",
+      "severity": "CRITICAL",
+      "related_req_or_rule": "security-policies.md#sec-framework-telemetry",
+      "file": "tests/integration/test_asgi_operational.py",
+      "lines": "18-24",
+      "title": "Falta archivo docs/uvicorn-command.md para verificación operacional de REQ-01.13",
+      "evidence": "El test operacional test_comando_uvicorn_sirve_sin_logs_de_acceso_ni_telemetria_externa falla con FileNotFoundError en tests/integration/test_asgi_operational.py:21. El archivo docs/uvicorn-command.md comprometido en design.md §2 y requerido por REQ-01.13 para operar Uvicorn con --no-access-log y sin telemetría externa no existe en el clean-room.",
+      "remediation_instruction": "Crear el archivo docs/uvicorn-command.md documentando el comando 'uvicorn alta_personas.main:app --no-access-log' y declarando que la telemetría externa está deshabilitada, satisfaciendo REQ-01.13 y permitiendo la ejecución exitosa de la prueba operacional."
+    }
+  ]
+}

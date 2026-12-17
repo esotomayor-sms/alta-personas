@@ -1,15 +1,15 @@
 # Auditoría spec-only — FEAT-000
-- **Versión auditada**: `1.0.0`
-- **requirements_sha256**: `df067596c497aace4f727551ac48dd6c68b3c505acb8e21fe8232aad1e20f8c7`
-- **design_sha256**: `bab484220cea2838ee363c29e7b688ecb437d5efeeb752191e7be6cf1d2e1a00`
+- **Versión auditada**: `1.9.0`
+- **requirements_sha256**: `3fc04a683a4d22007b18d540008b13ffbe0b1910ce1345f0331b9064ecfee6c4`
+- **design_sha256**: `98891987e15395c631fcac36ef76fafe4c8d87f6e6cdd854247be40ef3cc13b6`
 - **Ejecutor**: `kiro`
-- **Modelo**: `gpt-5.6-terra`
+- **Modelo**: `GPT 5.6 Terra`
 - **Familia del auditor**: `openai`
 - **Familia del constructor**: `zhipu`
 - **Garantías**: sesión de Kiro: el aislamiento (sesión nueva, solo el contrato y el steering) lo declara quien registra; el tooling no lo puede comprobar
 - **Hallazgos bloqueantes abiertos**: 0
-- **Evidencia**: `auditoria-spec-evidencia.md` (sha256 `cf9f57951f0202f79de7543f57a2122f7806ce4b9987081afb8d33915f687588`)
-- **Registrado**: 2026-12-11T19:44:01Z por esotomayor-sms
+- **Evidencia**: `auditoria-spec-evidencia.md` (sha256 `027298097ad4019f196272404cf24c996e33276553e573ef3ae1c5b84429eaa5`)
+- **Registrado**: 2026-12-12T02:00:08Z por esotomayor-sms
 
 ## Resumen
-Ronda 5 (ventana): 0 CRITICAL, 0 HIGH, 0 MEDIUM, 0 LOW. Rondas 1 a 4: 9, 5, 5 y 3 bloqueantes, corregidos en el contrato.
+Auditoría XS final: tres recomendaciones funcionales LOW y dos deudas de plataforma LOW registradas; ninguna bloquea.
