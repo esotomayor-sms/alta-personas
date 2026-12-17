@@ -22,7 +22,7 @@ _PAST_GATE1 = {
     "RELEASED",
 }
 # Máquina de estados de 04-gestion-de-proyectos-feature-driven.md §3. Saltearse un estado deja la
-# telemetría sin la transición (en el ciclo de prueba, SPEC_APPROVED → INDEPENDENT_VALIDATION).
+# telemetría sin la transición (por ejemplo, SPEC_APPROVED → INDEPENDENT_VALIDATION).
 _TRANSICIONES = {
     "DISCOVERY": {"SPECIFYING"},
     "SPECIFYING": {"SPEC_APPROVED"},

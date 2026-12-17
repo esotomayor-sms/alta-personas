@@ -15,10 +15,13 @@ puede llevar caracteres de shell aunque el nombre de la rama sea malicioso.
 Reglas:
 - `feat/FEAT-NNN-…` y `fix/FEAT-NNN-…` / `fix/BUG-NNN-…`: Gate 2 sobre esa Feature.
 - `spec/FEAT-NNN-…`: el PR de la spec, separado del de implementación; no lleva Gate 2 (todavía no
-  hay código que auditar) y no puede tocar `src/`.
-- Cualquier otra rama pasa sin Gate 2 SOLO si no toca `src/` ni `.kiro/specs/`. Si los toca, falla:
-  antes, `gate.yml` omitía el Gate 2 con el job en verde ante una rama sin Feature, y un PR con
-  otro nombre de rama esquivaba el control si el job era un status check obligatorio.
+  hay código que auditar) y no puede tocar `src/`, `tests/` ni `scripts/showcase/`.
+- Cualquier otra rama pasa sin Gate 2 SOLO si no toca `src/`, `.kiro/specs/`, `tests/` ni
+  `scripts/showcase/`. Si los toca, falla: antes, `gate.yml` omitía el Gate 2 con el job en verde
+  ante una rama sin Feature, y un PR con otro nombre de rama esquivaba el control si el job era un
+  status check obligatorio. Los tests y el guion del Gate 3 son evidencia de una Feature: una rama
+  `chore/` podía debilitarlos sin evaluación. `scripts/sfgf/` (el tooling, que se prueba en SF-GF),
+  `.github/` y la configuración quedan fuera de este control y los cuida CODEOWNERS.
 
 Salida: 0 = OK, 1 = rama que toca código o specs sin pasar por el Gate 2, 2 = error de uso o de git.
 """
@@ -34,8 +37,8 @@ from .helpers import FEATURE_RE
 
 _CON_GATE = {"feat", "fix"}
 _SOLO_SPEC = {"spec"}
-_SENSIBLES = ("src/", ".kiro/specs/")
-_SENSIBLES_EN_SPEC = ("src/",)
+_SENSIBLES = ("src/", ".kiro/specs/", "tests/", "scripts/showcase/")
+_SENSIBLES_EN_SPEC = ("src/", "tests/", "scripts/showcase/")
 
 
 def feature_de_la_rama(head_ref: str) -> str | None:
@@ -104,9 +107,11 @@ def main() -> int:
     tocados = [a for a in cambiados if a.startswith(sensibles)]
     if tocados:
         print(
-            f"error: la rama {args.head_ref!r} toca código o specs sin pasar por el Gate 2:\n  "
+            f"error: la rama {args.head_ref!r} toca código, tests o specs "
+            "sin pasar por el Gate 2:\n  "
             + "\n  ".join(tocados[:10])
-            + "\nUna rama que cambia src/ o .kiro/specs/ debe llamarse feat/FEAT-NNN-… o "
+            + "\nUna rama que cambia src/, tests/, scripts/showcase/ o .kiro/specs/ debe llamarse "
+            "feat/FEAT-NNN-… o "
             "fix/BUG-NNN-… (Gate 2 sobre esa Feature); si solo cambia la spec, spec/FEAT-NNN-….",
             file=sys.stderr,
         )

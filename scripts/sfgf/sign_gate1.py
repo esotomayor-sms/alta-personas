@@ -31,8 +31,8 @@ Antes de escribir nada valida:
     `--en-nombre-de` y `--evidencia`. Se registran quién delegó y la evidencia, que el sistema no
     puede comprobar: es una declaración de quien firma.
   Un valor desconocido no firma. No hay un modo que deje a una persona cumplir los dos roles sin
-  delegar: un ciclo de prueba usa `delegado` con un cliente «simulado», y `release_errors`
-  rechaza llegar a `RELEASED` con firmas simuladas.
+  delegar. El mismo `gate1_modo` habilita la delegación del Gate 3 (`registrar_aceptacion`).
+  Una firma que dice `SIMULADO` no llega a `RELEASED` (`release_errors`; ver docs/08 §3).
 
 La firma es una declaración de la cuenta que ejecuta el comando, no una firma criptográfica.
 Salida: 0 = registrado, 1 = no se puede firmar, 2 = error de uso.

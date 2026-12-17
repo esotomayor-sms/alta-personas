@@ -6,7 +6,7 @@ Uso:
 Sustituye a `validate_workflow`, la herramienta que la documentación de Kiro pide correr antes de
 lanzar una receta (https://kiro.dev/docs/workflows/authoring/). En Kiro IDE 1.4.86 y 1.7.2 esa
 herramienta no está registrada: el IDE trae un validador interno que solo usa `run_workflow`, y
-`run_workflow` lanza la receta si es válida. Hallado en el ciclo `crud-personas` (2026-12-10).
+`run_workflow` lanza la receta si es válida (verificado en un ciclo de prueba de SF-GF).
 
 Errores (salida 1), según la lista documentada de `validate_workflow`:
 - esquema: tipos de nodo, campos obligatorios y desconocidos, valores de `onMaxIterations`,

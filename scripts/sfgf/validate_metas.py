@@ -54,6 +54,30 @@ def release_errors(fid: str, lifecycle: dict[str, Any]) -> list[str]:
     ]
     if any("simulado" in f.lower() for f in firmas):
         errores.append(f"{fid}: RELEASED con firmas simuladas: hacen falta las firmas reales")
+    errores += _errores_del_modo_gate3(fid, uat)
+    return errores
+
+
+def _errores_del_modo_gate3(fid: str, uat: dict[str, Any]) -> list[str]:
+    """El Gate 3 declara cómo se firmó (`registrar_aceptacion`) y lo simulado no se libera.
+
+    Un registro sin `mode` es anterior a este control y se lee como `estricto`.
+    """
+    modo = uat.get("mode") or "estricto"
+    if modo not in {"estricto", "delegado"}:
+        return [f"{fid}: modo de firma del Gate 3 desconocido: {modo!r}"]
+    errores = []
+    roles = uat.get("delegated_roles") or []
+    evidencia = str(uat.get("delegation_evidence") or "").strip()
+    if modo == "delegado" and not (roles and evidencia):
+        errores.append(
+            f"{fid}: Gate 3 delegado sin los roles delegados o sin la evidencia de la delegación"
+        )
+    textos = [str(uat.get("receipt_ref") or ""), evidencia, *(str(r) for r in roles)]
+    if any("simulad" in t.lower() for t in textos):
+        errores.append(
+            f"{fid}: RELEASED con un Gate 3 simulado: hace falta la aceptación real o delegada"
+        )
     return errores
 
 
@@ -85,7 +109,11 @@ def main() -> int:
                 errors.append(f"{fid}: en {status} sin requirements_sha256")
         if status in {"CLIENT_SHOWCASE", "RELEASED"}:
             try:
-                validar_reporte_gate2_aprobado(spec, lifecycle, str(fid))
+                # En CLIENT_SHOWCASE el código tiene que seguir siendo el evaluado; una Feature
+                # RELEASED ya está en main, que sigue cambiando: ahí se verifica la evidencia.
+                validar_reporte_gate2_aprobado(
+                    spec, lifecycle, str(fid), exigir_codigo=status == "CLIENT_SHOWCASE"
+                )
             except RegistroError as exc:
                 errors.append(f"{fid}: {status} sin reporte Gate 2 registrado y APPROVED ({exc})")
         if status == "RELEASED":

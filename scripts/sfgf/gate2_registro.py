@@ -98,23 +98,75 @@ def _rutas(salida: str) -> set[str]:
     return {entrada for entrada in salida.split("\0") if entrada}
 
 
+def rama_base() -> str | None:
+    """La rama base de los PR (`[tool.sfgf] rama_base`, por defecto `main`), como referencia de git.
+
+    Prefiere `origin/<rama>` (lo que trae el CI con `fetch-depth: 0`) y si no, la rama local.
+    `None` si no existe ninguna: entonces ningún cambio se acepta como «de la base».
+    """
+    from .config import ConfigError, leer_config
+
+    try:
+        rama = leer_config().get("rama_base", "main")
+    except ConfigError:
+        rama = "main"
+    for ref in (f"origin/{rama}", rama):
+        if _git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").returncode == 0:
+            return ref
+    return None
+
+
+def _blob(rev: str, ruta: str) -> str | None:
+    proc = _git("rev-parse", "--verify", "--quiet", f"{rev}:{ruta}")
+    return proc.stdout.strip() if proc.returncode == 0 else None
+
+
+def _vienen_de_la_base(evaluado: str, rutas: set[str]) -> set[str]:
+    """Rutas cuyo cambio posterior al commit evaluado vino entero de la rama base.
+
+    Una ruta es «de la base» si la Feature no la tocó hasta el commit evaluado (su contenido ahí es
+    el del punto de partida común con la base) y en HEAD tiene exactamente el contenido de la base.
+    Es lo que trae actualizar la rama con `main` (por ejemplo, el `CHANGELOG.md` de release-please).
+    Si la Feature y la base tocaron la misma ruta, no lo es: esa combinación no se evaluó.
+    """
+    base = rama_base()
+    if base is None or not rutas:
+        return set()
+    # Sobre la base misma (HEAD ya está en ella) todo coincidiría con la base: ahí no hay excepción.
+    if _git("merge-base", "--is-ancestor", "HEAD", base).returncode == 0:
+        return set()
+    proc = _git("merge-base", evaluado, base)
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return set()
+    comun = proc.stdout.strip()
+    return {
+        ruta
+        for ruta in rutas
+        if _blob("HEAD", ruta) == _blob(base, ruta) and _blob(evaluado, ruta) == _blob(comun, ruta)
+    }
+
+
 def cambios_fuera_del_resultado(evaluado: str, spec: Path, permitidos: set[str]) -> list[str]:
-    """Cambios rastreados posteriores al commit evaluado que no son de resultado."""
+    """Cambios rastreados posteriores al commit evaluado que no son de resultado ni de la base."""
     diff = _git("diff", "-z", "--name-only", evaluado, "HEAD")
     if diff.returncode != 0:
         raise RegistroError(f"git diff contra {evaluado[:12]} falló: {diff.stderr.strip()[:200]}")
     arbol = _git("diff", "-z", "--name-only", "HEAD")
     if arbol.returncode != 0:
         raise RegistroError(f"git diff contra HEAD falló: {arbol.stderr.strip()[:200]}")
-    tocados = _rutas(diff.stdout) | _rutas(arbol.stdout)
     historial = f"{spec.relative_to(repo_root()).as_posix()}/gate2-history/"
-    return sorted(
-        ruta
-        for ruta in tocados
-        if ruta not in permitidos
-        and not ruta.startswith(historial)
-        and not ruta.startswith("docs/showcase/")
-    )
+
+    def _ajena(ruta: str) -> bool:
+        return (
+            ruta not in permitidos
+            and not ruta.startswith(historial)
+            and not ruta.startswith("docs/showcase/")
+        )
+
+    sin_commitear = {r for r in _rutas(arbol.stdout) if _ajena(r)}
+    commiteados = {r for r in _rutas(diff.stdout) if _ajena(r)} - sin_commitear
+    # Lo que no está commiteado nunca se ampara en la base.
+    return sorted(sin_commitear | (commiteados - _vienen_de_la_base(evaluado, commiteados)))
 
 
 def exigir_codigo_evaluado(evaluado: str, spec: Path, feature_id: str) -> None:
@@ -200,11 +252,17 @@ def _exigir_evaluacion_formal(datos: dict[str, Any]) -> None:
     )
 
 
-def validar_reporte_gate2_aprobado(spec: Path, lifecycle: dict[str, Any], feature_id: str) -> Path:
+def validar_reporte_gate2_aprobado(
+    spec: Path, lifecycle: dict[str, Any], feature_id: str, *, exigir_codigo: bool = True
+) -> Path:
     """Devuelve el reporte Gate 2 aprobado, regular y archivado para una Feature.
 
     Esta comprobación local no sustituye `verificar_gate2`, que coteja el archivo con el artefacto
     de CI. Protege los límites posteriores (Gate 3 y release) de metadatos o rutas incompletas.
+
+    `exigir_codigo=False` verifica solo la evidencia (reporte regular, coherente y atestado por CI),
+    no que HEAD siga siendo el código evaluado: es lo que corresponde a una Feature ya `RELEASED`,
+    que vive en `main` mientras `main` sigue cambiando.
     """
     bloque = lifecycle.get("gate_2_antigravity_validation") or {}
     evaluado = str(bloque.get("last_evaluated_commit") or "")
@@ -230,7 +288,8 @@ def validar_reporte_gate2_aprobado(spec: Path, lifecycle: dict[str, Any], featur
     datos = leer_reporte(reporte.read_bytes(), feature_id)
     if datos["evaluated_commit"] != evaluado or datos["verdict"] != "APPROVED":
         raise RegistroError("el reporte Gate 2 no coincide con el registro APPROVED")
-    exigir_codigo_evaluado(evaluado, spec, feature_id)
+    if exigir_codigo:
+        exigir_codigo_evaluado(evaluado, spec, feature_id)
     verificacion_ci_gate2_exitosa(reporte)
     return reporte
 

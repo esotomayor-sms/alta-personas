@@ -15,6 +15,12 @@ Verifica, de forma determinista, lo que hoy descubre una persona o un auditor ta
    verificación).
 6. Con `--cierre`: los archivos de test que cita `tasks.md` existen (se exige al cerrar la
    construcción, no mientras se redacta la spec).
+7. Con `--cierre`: `design.md` tiene el mapa de impacto (§2 «Componentes y Archivos Afectados»,
+   columna «Ruta del Archivo») con al menos una ruta, ninguna ruta entra en una zona que el
+   clean-room del Gatekeeper nunca incluye y cada ruta listada existe. El Gatekeeper usa esa tabla
+   para saber qué archivos suma al clean-room: sin ella, un test que lee un archivo fuera de la
+   lista blanca falla recién en el Gate 2 y gasta un intento. Solo se exige al cerrar la
+   construcción: no frena la firma del Gate 1 ni a las Features ya firmadas.
 
 Las reglas se calibraron con el producto del ciclo anterior (114 cláusulas y 43 propiedades): cero
 falsos positivos. Salida: 0 = OK, 1 = errores en el contrato, 2 = error de uso.
@@ -77,6 +83,8 @@ def revisar(contrato: Contrato, raiz: Path, *, cierre: bool = False) -> list[str
 
     if "design.md" not in contrato.faltan:
         errores += _revisar_diseno(contrato, definidos, hijos, padres_validos)
+        if cierre:
+            errores += _revisar_mapa_de_impacto(contrato.design, raiz)
     if "tasks.md" not in contrato.faltan:
         citados = set(REQ_CUALQUIERA.findall(contrato.tasks))
         errores += [
@@ -128,6 +136,92 @@ def _revisar_diseno(
         for i in sorted(definidos - hijos)
         if not cubre(i, en_diseno)
     ]
+    return errores
+
+
+# --- Mapa de impacto (design.md §2) --------------------------------------------------------------
+# Copia deliberada de `extract_design_files` del Gatekeeper (`sfgf_gatekeeper/spec.py`): el tooling
+# no puede importarlo. Si cambia el formato que entiende el Gatekeeper, hay que cambiarlo acá
+# también; `tests/test_lint_spec.py` usa la misma tabla de ejemplo que los tests del Gatekeeper.
+_SECCION_MAPA = re.compile(r"^#{2,3}\s+.*(?:archivos\s+afectados|mapa\s+de\s+impacto)", re.I)
+_FIN_SECCION = re.compile(r"^#{1,2}\s")
+_ENCABEZADO_RUTA = re.compile(r"\b(?:ruta|path)\b", re.I)
+_CODIGO = re.compile(r"`([^`]+)`")
+_RUTA_VALIDA = re.compile(r"[\w@+.\-/]+")
+# Zonas que el clean-room nunca incluye (el Gatekeeper las omite con una advertencia).
+_ZONAS_PROHIBIDAS = (".git", ".kiro/specs", ".kiro/progress", ".kiro/workflow-runs")
+
+
+def rutas_del_mapa_de_impacto(design: str) -> list[str] | None:
+    """Rutas de la columna «Ruta del Archivo» de la tabla de impacto, sin repetir.
+
+    `None` si el diseño no tiene esa sección; `[]` si la tiene pero sin columna o sin rutas."""
+    lineas = design.splitlines()
+    inicio = next((i for i, linea in enumerate(lineas) if _SECCION_MAPA.match(linea)), None)
+    if inicio is None:
+        return None
+    columna: int | None = None
+    rutas: list[str] = []
+    for linea in lineas[inicio + 1 :]:
+        if _FIN_SECCION.match(linea):
+            break
+        if not linea.lstrip().startswith("|"):
+            continue
+        celdas = [c.strip() for c in linea.strip().strip("|").split("|")]
+        encabezado = [
+            i for i, c in enumerate(celdas) if "`" not in c and _ENCABEZADO_RUTA.search(c)
+        ]
+        if encabezado:
+            columna = encabezado[0]
+            continue
+        if columna is None or columna >= len(celdas) or set(celdas[columna]) <= set(":- "):
+            continue
+        for token in _CODIGO.findall(celdas[columna]):
+            token = token.strip()
+            parece_ruta = (
+                _RUTA_VALIDA.fullmatch(token)
+                and not token.endswith("/")
+                and ("/" in token or "." in token)
+            )
+            if parece_ruta and token not in rutas:
+                rutas.append(token)
+    return rutas
+
+
+def _revisar_mapa_de_impacto(design: str, raiz: Path) -> list[str]:
+    rutas = rutas_del_mapa_de_impacto(design)
+    if not rutas:
+        motivo = (
+            "no tiene la sección «Componentes y Archivos Afectados (Mapa de Impacto)»"
+            if rutas is None
+            else "tiene el mapa de impacto pero sin la columna «Ruta del Archivo» o sin rutas "
+            "entre acentos graves"
+        )
+        return [
+            f"design.md {motivo}: el Gatekeeper lo usa para saber qué archivos entran al "
+            "clean-room. "
+            "Sin él, un test que lee un archivo fuera de la lista blanca falla recién en el Gate 2"
+        ]
+    errores: list[str] = []
+    for ruta in rutas:
+        partes = ruta.split("/")
+        if ruta.startswith("/") or ".." in partes:
+            errores.append(
+                f"el mapa de impacto lista {ruta}: debe ser una ruta relativa al proyecto"
+            )
+        elif any(ruta == z or ruta.startswith(z + "/") for z in _ZONAS_PROHIBIDAS) or any(
+            p == ".env" or (p.startswith(".env.") and p != ".env.example") for p in partes
+        ):
+            errores.append(
+                f"el mapa de impacto lista {ruta}, que el clean-room del Gatekeeper nunca incluye "
+                "(Specs, progreso, ejecuciones del workflow, `.git` o archivos de entorno)"
+            )
+        elif not (raiz / ruta).is_file():
+            errores.append(
+                f"el mapa de impacto de design.md lista {ruta}, que no existe: el Gatekeeper no "
+                "podría incluirlo en el clean-room (corregí el diseño con un Change Request o "
+                "creá el archivo)"
+            )
     return errores
 
 
