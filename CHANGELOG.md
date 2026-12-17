@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.1](https://github.com/esotomayor-sms/alta-personas/compare/v0.1.0...v0.1.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **FEAT-000:** remediate Gate 2 attempt 4 findings (PBT strategies per design §4, exact assertions) ([3f1e40f](https://github.com/esotomayor-sms/alta-personas/commit/3f1e40fdea80dd706b091ee8774439efd3219af7))
+* **FEAT-000:** remediate Gate 2 attempt 5 findings (contain 500 before Uvicorn, RFC 9110 Content-Type, safe JSON parsing, startup errors) ([ab9db91](https://github.com/esotomayor-sms/alta-personas/commit/ab9db916b8cc0fd54b2989f47b2713f154f55e84))
+* **FEAT-000:** remediate Gate 2 findings ([f5857fa](https://github.com/esotomayor-sms/alta-personas/commit/f5857fa4baacf0bd00df3b39abfbf4585b18a14a))
+
+
+### Documentation
+
+* **FEAT-000:** el mapa de impacto lista los archivos que leen los tests (scripts/showcase, gate.yml, workflow) ([8978e46](https://github.com/esotomayor-sms/alta-personas/commit/8978e466156f78d1500ed3dc2bbb027072b260c6))
+* **FEAT-000:** planilla de aceptación del Gate 3 ([011af3b](https://github.com/esotomayor-sms/alta-personas/commit/011af3bd90202b67f2138b7b489b465647536344))
+
 ## 0.1.0 (2026-12-16)
 
 
