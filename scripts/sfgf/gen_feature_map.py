@@ -30,7 +30,9 @@ def _gate2(meta: dict[str, Any]) -> str:
 
 def _gate3(meta: dict[str, Any]) -> str:
     s = (meta.get("lifecycle") or {}).get("gate_3_client_uat") or {}
-    return "✅" if s.get("accepted") else "—"
+    if not s.get("accepted"):
+        return "—"
+    return "✅ (delegado)" if s.get("mode") == "delegado" else "✅"
 
 
 def _puntos(metas: list[tuple[Path, dict[str, Any]]]) -> int:

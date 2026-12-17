@@ -42,11 +42,24 @@ jobs:
   governance:
     name: Gobernanza (metas, mapa, docs)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read   # validate_metas consulta la atestación del Gate 2 (gh run list/view)
     steps:
+      # Como gate.yml: el head del PR (no el merge sintético con la base, que suma cambios de main) y
+      # todo el historial (validate_metas compara una Feature en CLIENT_SHOWCASE con su commit
+      # evaluado). En un push a main, `head.sha` no existe y se usa `github.sha`.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
       - run: uv sync
       - name: Validar feature-meta.yaml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: uv run python -m scripts.sfgf.validate_metas
       - name: Verificar _feature-map.md generado
         run: uv run python -m scripts.sfgf.gen_feature_map --check
