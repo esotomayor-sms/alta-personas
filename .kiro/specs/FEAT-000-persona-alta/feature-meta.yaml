@@ -12,7 +12,7 @@ sizing:
   pbt_properties_count: 5
   waves_count: 4
 lifecycle:
-  status: CLIENT_SHOWCASE
+  status: RELEASED
   spec_version: 1.9.0
   ears_analysis_clean: true
   requirements_sha256: 3fc04a683a4d22007b18d540008b13ffbe0b1910ce1345f0331b9064ecfee6c4
@@ -40,11 +40,11 @@ lifecycle:
       detail: Gemini devolvió 429 RESOURCE_EXHAUSTED durante la ejecución del Gatekeeper.
       impact_on_verdict: La observación no reclasifica ni oculta el veredicto formal REJECTED.
   gate_3_client_uat:
-    accepted: false
-    accepted_at:
-    receipt_ref: ''
-    receipt_sha256: ''
-    merged_pr_url: ''
+    accepted: true
+    accepted_at: '2026-12-17T20:17:03Z'
+    receipt_ref: UAT-FEAT-000-001
+    receipt_sha256: 3cf213b1993cef64e365b519b5d1d69be2ba1991ea6bb9f4dc5b0b3d75047fdf
+    merged_pr_url: https://github.com/esotomayor-sms/alta-personas/pull/10
   gate_3_client_uat_history: []
 telemetry:
   worktree_branch: feat/FEAT-000-persona-alta

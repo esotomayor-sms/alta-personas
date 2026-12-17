@@ -25,12 +25,12 @@ updated_by: "wf-coder"
 
 ## 1. Estado actual
 <!-- sfgf:generated:start -->
-- **Estado**: `CLIENT_SHOWCASE`
+- **Estado**: `RELEASED`
 - **Tareas**: 0/9 tareas
-- **Último commit**: `b27eb62`
+- **Último commit**: `011af3b`
 - **Tests**: sin ejecución reciente
 - **Gate 2**: intento 6 — `APPROVED`
-- **Actualizado**: 2026-12-17T12:12:15+00:00
+- **Actualizado**: 2026-12-17T20:17:26+00:00
 <!-- sfgf:generated:end -->
 
 
@@ -40,8 +40,9 @@ updated_by: "wf-coder"
 
 
 
+
 ## 2. Próximo paso
-Gate 2 APPROVED (intento 6) y autenticado por CI; la Feature está en `CLIENT_SHOWCASE`. Falta la sesión UAT del Gate 3 con las firmas de Cliente — IT, Cliente — RRHH y Spec Architect, y registrar el recibo con `scripts.showcase.registrar_aceptacion`. Ojo: `scripts/showcase/guion.py` conserva la numeración vieja de cláusulas (4 pasos) y no ejecuta peticiones; corregirlo toca código y relanza el Gate 2.
+Gate 3 aceptado (recibo `UAT-FEAT-000-001`, 13/13 cláusulas, firma del cliente en modo delegado por autorización del responsable del ciclo) y Feature en `RELEASED` en la rama. Falta el merge del PR #10 a `main` (es el release; la rama queda `BEHIND` y se mergea como admin, desvío registrado) y que release-please arme la versión. Al cerrar: pasar las decisiones vigentes a `design.md` y archivar este progreso.
 ## 3. Decisiones tomadas
 > Decisiones de implementación no explícitas en `design.md`. Se pasan a `design.md` al cerrar la Feature.
 
@@ -87,6 +88,7 @@ Gate 2 APPROVED (intento 6) y autenticado por CI; la Feature está en `CLIENT_SH
 ## 7. Bitácora (últimas 10 entradas)
 | Fecha y hora (UTC) | Wave | Autor | Entrada |
 | :---: | :---: | :--- | :--- |
+| 2026-12-17T20:20:00Z | Gate 3 | Kiro | Guion UAT externo 7/7 sobre `011af3b`; recibo `UAT-FEAT-000-001` (SHA-256 `3cf213b1…`) con el cliente en modo DELEGADO, completado por el agente por autorización explícita. Registrado con `registrar_aceptacion` y `set_status --to RELEASED` en la rama. |
 | 2026-12-16T20:45:00Z | Gate 2 | Kiro | Intento 6 APPROVED sin hallazgos (EARS 13/13, PROP 5/5). Registrado con `registrar_gate2 --run 49896233331` y verificado con `verificar_gate2`. |
 | 2026-12-16T20:15:00Z | Remediación Gate 2 | Kiro | Intento 5 remediado en una vuelta: el middleware contiene el 500 sin relanzarlo a Uvicorn, Content-Type según RFC 9110 (quoted-string, sin ReDoS), JSON con surrogates sueltos o recursión excesiva es 422, Allow: POST en 405/413, `desde_entorno` con `from None`, tests de precedencia y de arranque, marcas de trazabilidad. 182 tests, 96,09 % con perfil gate; bandit, semgrep, gitleaks y controles SF-GF en verde. |
 | 2026-12-16T18:30:00Z | Remediación Gate 2 | Kiro | Registrado el intento 4 con `--max-attempts 5`, cherry-pick del mapa de impacto (grupo D) y corregidos en una vuelta los 13 HIGH: estrategias PBT de PROP-01, 02, 04 y 05 al dominio de design.md §4 y aserciones exactas en los tests de 500, lifespan, 404 y reversión (verificadas con mutantes). Sin cambios en `src/` ni en el contrato. 147 tests, 95,37 % con perfil gate; handoff, freeze, metas, mapa, lint_spec y lint_tests en verde. |
@@ -96,4 +98,3 @@ Gate 2 APPROVED (intento 6) y autenticado por CI; la Feature está en `CLIENT_SH
 | 2026-12-12T15:05:00Z | Corrección | Kiro | Corregidos 15 findings de revisión interna (CR-01 a CR-15): tables registration, body size bypass, Content-Type params, path template fallback, logs 413, date.fromisoformat, coverage omit. 80 tests, 92% cobertura. Commit 276767f. |
 | 2026-12-12T04:10:00Z | Corrección | Kiro | Corregidos 13 findings de revisión interna (CR-01 a CR-13): email regex/null, fecha piso 1900, Content-Type 256 bytes, IntegrityError exacto, PBT sin max_examples, router usa wiring, logs con plantilla de ruta. 72 tests, 92% cobertura. |
 | 2026-12-12T03:20:00Z | 4 | Kiro | PBTs implementados: PROP-01 a PROP-05 con Hypothesis. 56 tests pasan, 86.80% cobertura. Commit b0ca0ae. |
-| 2026-12-12T03:05:00Z | 4 | Kiro | Wave 4 completada: tests de integración (12/12 pasan), cobertura 87%, ruff y mypy pasan. Feature lista para Gate 2. |
