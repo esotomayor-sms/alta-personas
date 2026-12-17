@@ -25,12 +25,12 @@ updated_by: "wf-coder"
 
 ## 1. Estado actual
 <!-- sfgf:generated:start -->
-- **Estado**: `AGENT_BUILDING`
+- **Estado**: `INDEPENDENT_VALIDATION`
 - **Tareas**: 0/9 tareas
-- **Último commit**: `2c27f4b`
+- **Último commit**: `ab9db91`
 - **Tests**: sin ejecución reciente
-- **Gate 2**: intento 5 — `REJECTED`
-- **Actualizado**: 2026-12-16T20:11:10+00:00
+- **Gate 2**: intento 6 — `APPROVED`
+- **Actualizado**: 2026-12-17T12:06:57+00:00
 <!-- sfgf:generated:end -->
 
 
@@ -38,8 +38,9 @@ updated_by: "wf-coder"
 
 
 
+
 ## 2. Próximo paso
-Intento 5 registrado (`REJECTED`: 2 CRITICAL de trazabilidad y 1 HIGH de seguridad) con extensión finita a 6 intentos (opción 1, con permiso para tocar `src/`). Los 13 hallazgos `GATE2-ATTEMPT5-*` están corregidos con un test que falla con el `src/` anterior. Falta la autorización para el único push, que inicia el intento 6 (el último de la extensión).
+Gate 2 **APPROVED** en el intento 6 (run `49896233331`, commit `ab9db91`, Gatekeeper 0.4.8): 13/13 cláusulas, 5/5 propiedades, sin hallazgos. Registrado y verificado contra GitHub con `verificar_gate2`; la Feature queda en `INDEPENDENT_VALIDATION`. Siguiente: push del registro (el CI lo autentica) y preparación del Gate 3 (`CLIENT_SHOWCASE`).
 ## 3. Decisiones tomadas
 > Decisiones de implementación no explícitas en `design.md`. Se pasan a `design.md` al cerrar la Feature.
 
@@ -85,6 +86,7 @@ Intento 5 registrado (`REJECTED`: 2 CRITICAL de trazabilidad y 1 HIGH de segurid
 ## 7. Bitácora (últimas 10 entradas)
 | Fecha y hora (UTC) | Wave | Autor | Entrada |
 | :---: | :---: | :--- | :--- |
+| 2026-12-16T20:45:00Z | Gate 2 | Kiro | Intento 6 APPROVED sin hallazgos (EARS 13/13, PROP 5/5). Registrado con `registrar_gate2 --run 49896233331` y verificado con `verificar_gate2`. |
 | 2026-12-16T20:15:00Z | Remediación Gate 2 | Kiro | Intento 5 remediado en una vuelta: el middleware contiene el 500 sin relanzarlo a Uvicorn, Content-Type según RFC 9110 (quoted-string, sin ReDoS), JSON con surrogates sueltos o recursión excesiva es 422, Allow: POST en 405/413, `desde_entorno` con `from None`, tests de precedencia y de arranque, marcas de trazabilidad. 182 tests, 96,09 % con perfil gate; bandit, semgrep, gitleaks y controles SF-GF en verde. |
 | 2026-12-16T18:30:00Z | Remediación Gate 2 | Kiro | Registrado el intento 4 con `--max-attempts 5`, cherry-pick del mapa de impacto (grupo D) y corregidos en una vuelta los 13 HIGH: estrategias PBT de PROP-01, 02, 04 y 05 al dominio de design.md §4 y aserciones exactas en los tests de 500, lifespan, 404 y reversión (verificadas con mutantes). Sin cambios en `src/` ni en el contrato. 147 tests, 95,37 % con perfil gate; handoff, freeze, metas, mapa, lint_spec y lint_tests en verde. |
 | 2026-12-13T03:39:12Z | Handoff Gate 2 | Kiro | Aprobada la revisión semántica. Pasaron ambas matrices FEAT-001/FEAT-002, controles de gobernanza y seguridad, Gitleaks con checksum, `check_freeze` y `validar_handoff_gate2`. La rama queda preparada para el push autorizado que inicia solo el intento 2 de CI; sin resultado Gate 2/Gate 3 local. |
@@ -94,4 +96,3 @@ Intento 5 registrado (`REJECTED`: 2 CRITICAL de trazabilidad y 1 HIGH de segurid
 | 2026-12-12T04:10:00Z | Corrección | Kiro | Corregidos 13 findings de revisión interna (CR-01 a CR-13): email regex/null, fecha piso 1900, Content-Type 256 bytes, IntegrityError exacto, PBT sin max_examples, router usa wiring, logs con plantilla de ruta. 72 tests, 92% cobertura. |
 | 2026-12-12T03:20:00Z | 4 | Kiro | PBTs implementados: PROP-01 a PROP-05 con Hypothesis. 56 tests pasan, 86.80% cobertura. Commit b0ca0ae. |
 | 2026-12-12T03:05:00Z | 4 | Kiro | Wave 4 completada: tests de integración (12/12 pasan), cobertura 87%, ruff y mypy pasan. Feature lista para Gate 2. |
-| 2026-12-12T02:40:00Z | 3 | Kiro | Wave 3 completada: implementación de AltaPersona, RepositorioPersonasSQL y router. Tests unitarios de servicio pasan (7/7). |
