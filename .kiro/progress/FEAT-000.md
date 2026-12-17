@@ -25,12 +25,12 @@ updated_by: "wf-coder"
 
 ## 1. Estado actual
 <!-- sfgf:generated:start -->
-- **Estado**: `INDEPENDENT_VALIDATION`
+- **Estado**: `CLIENT_SHOWCASE`
 - **Tareas**: 0/9 tareas
-- **Último commit**: `ab9db91`
+- **Último commit**: `b27eb62`
 - **Tests**: sin ejecución reciente
 - **Gate 2**: intento 6 — `APPROVED`
-- **Actualizado**: 2026-12-17T12:06:57+00:00
+- **Actualizado**: 2026-12-17T12:12:15+00:00
 <!-- sfgf:generated:end -->
 
 
@@ -39,8 +39,9 @@ updated_by: "wf-coder"
 
 
 
+
 ## 2. Próximo paso
-Gate 2 **APPROVED** en el intento 6 (run `49896233331`, commit `ab9db91`, Gatekeeper 0.4.8): 13/13 cláusulas, 5/5 propiedades, sin hallazgos. Registrado y verificado contra GitHub con `verificar_gate2`; la Feature queda en `INDEPENDENT_VALIDATION`. Siguiente: push del registro (el CI lo autentica) y preparación del Gate 3 (`CLIENT_SHOWCASE`).
+Gate 2 APPROVED (intento 6) y autenticado por CI; la Feature está en `CLIENT_SHOWCASE`. Falta la sesión UAT del Gate 3 con las firmas de Cliente — IT, Cliente — RRHH y Spec Architect, y registrar el recibo con `scripts.showcase.registrar_aceptacion`. Ojo: `scripts/showcase/guion.py` conserva la numeración vieja de cláusulas (4 pasos) y no ejecuta peticiones; corregirlo toca código y relanza el Gate 2.
 ## 3. Decisiones tomadas
 > Decisiones de implementación no explícitas en `design.md`. Se pasan a `design.md` al cerrar la Feature.
 
