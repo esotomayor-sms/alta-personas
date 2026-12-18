@@ -176,3 +176,29 @@ def obtener_alta_persona(request: Request) -> Iterator[AltaPersona]: ...
 
 ### Contrato operacional de logs
 El despliegue ASGI usa `--no-access-log` (o el ajuste equivalente `access_log=False`); toda telemetría externa queda deshabilitada antes de emitir. La prueba operacional inspecciona la configuración de despliegue y fuerza una petición con marcadores en body y query, verificando ausencia en los registros capturados. `REQ-01.8`–`REQ-01.10` se trazan a `PROP-05`; `REQ-01.13` a esa prueba operacional. La matriz vigente es: `PROP-01`→`REQ-01.1-.2`, `PROP-02`→`.3-.4`, `PROP-03`→`.5-.6`, `PROP-04`→`.5-.7`, `PROP-05`→`.8-.10`; fallas de infraestructura→`.11-.12`.
+
+## 6. Decisiones de implementación
+> Promovidas desde `.kiro/progress/FEAT-000.md` al cierre (`RELEASED`, contrato `1.9.0`). Verificadas
+> contra el código liberado (`v0.1.1`). No cambian el contrato: precisan cómo se cumple.
+
+| ID | Decisión vigente | Motivo | Requisito / Propiedad |
+| :---: | :--- | :--- | :---: |
+| `D-01` | `PersonaDTO` usa Pydantic v2 con `strict=True`. | Consistencia con `EntradaAltaPersona` y tipos estrictos. | `REQ-01.2` |
+| `D-02` | `MiddlewareCorrelacion` compara `Content-Length` con 8.192 antes de leer el cuerpo y responde `413`. | No leer cuerpos que se declaran demasiado grandes. | `REQ-01.5` |
+| `D-03` | El router parsea el JSON con `object_pairs_hook` y rechaza claves repetidas antes de Pydantic. | `requirements.md` §1.1: claves repetidas son Entrada inválida. | `REQ-01.5` |
+| `D-04` | `EntradaAltaPersona.tipo_documento` es `Literal["DNI", "PASAPORTE"]`, no el enum `TipoDocumento`. | Pydantic en modo estricto no convierte un string JSON a enum. | `REQ-01.5` |
+| `D-05` | El repositorio traduce `IntegrityError` a `DocumentoDuplicadoError` solo para `uq_personas_documento`. | Otro `IntegrityError` (p. ej. colisión de `id`) es `500`. | `REQ-01.3` |
+| `D-06` | `email` rechaza `null` explícito con `model_validator(mode="before")`; ausente es válido. | §1.1 distingue `null` de ausencia. | `REQ-01.5` |
+| `D-07` | `fecha_nacimiento` se valida con `date.fromisoformat()` y piso `1900-01-01`. | §1.1: fecha de calendario válida y límite inferior. | `REQ-01.5` |
+| `D-08` | `Content-Type` sigue la gramática de RFC 9110 (token, quoted-string con quoted-pair, OWS), con máximo 256 bytes, `application/json` sin distinción de mayúsculas y parámetros válidos ignorados (incluidos los vacíos entre `;`). La expresión no tiene ambigüedad para evitar ReDoS. | §1.1: parámetros sintácticamente válidos se ignoran (Gate 2 intento 5, `AGY-FUNC-001`). | `REQ-01.1`, `REQ-01.5` |
+| `D-09` | El log de petición usa la plantilla de ruta o `<unmatched>`, nunca el path recibido. | No filtrar datos de la URL. | `REQ-01.8` |
+| `D-10` | El router obtiene el caso de uso desde `wiring.obtener_alta_persona()`. | `presentation/` no importa `infrastructure/`. | Arquitectura |
+| `D-11` | Los tests de propiedades no fijan `max_examples`: manda el perfil de Hypothesis. | El perfil `gate` controla los 500 ejemplos. | `PROP-01` a `PROP-05` |
+| `D-12` | **Reemplazada.** El límite real de 8.192 bytes lo mide solo `MiddlewareCorrelacion` (`_leer_cuerpo_acotado`); el chequeo posterior del router se quitó por inalcanzable. | Gate 2 intento 5, `AGY-QUAL-002`. | `REQ-01.5` |
+| `D-13` | `app.py` importa `alta_personas.tables` antes del lifespan. | Registrar las tablas en la metadata en un arranque limpio. | `REQ-01.2` |
+| `D-14` | El cuerpo se decodifica como UTF-8 estricto antes de parsear; UTF-16 y UTF-32 son `422`. | El JSON de la API es UTF-8. | `REQ-01.5` |
+| `D-15` | `MiddlewareCorrelacion` contiene toda excepción de la petición: registra solo la clase y el `correlation_id`, responde el ProblemDetails `500` y **no la relanza** (Starlette la relanzaría y Uvicorn registraría el traceback). | Gate 2 intento 5, `AGY-SEC-001`. | `REQ-01.8`, `REQ-01.11` |
+| `D-16` | Un `RecursionError` del parser JSON es Entrada inválida (`422`). | Gate 2 intento 5, `AGY-SEC-002`. | `REQ-01.5` |
+| `D-17` | Un JSON con surrogates sueltos en claves o strings es Entrada inválida (`422`); se revisa sin recursión. | No es JSON interoperable ni se puede guardar como UTF-8 (`AGY-SEC-003`). | `REQ-01.5` |
+| `D-18` | `405` y `413` responden con `Allow: POST`. | §3.2 de este diseño (`AGY-FUNC-004`). | `REQ-01.10` |
+| `D-19` | `Settings.desde_entorno` relanza un error de carga como `ConfiguracionInvalida` de texto fijo, `from None`. | `security-policies.md` §3.5 (`AGY-SEC-004`). | `REQ-01.8` |
