@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.2](https://github.com/esotomayor-sms/alta-personas/compare/v0.1.1...v0.1.2) (2026-12-18)
+
+
+### Documentation
+
+* **FEAT-000:** cierre de la Feature ([29eebce](https://github.com/esotomayor-sms/alta-personas/commit/29eebce99d543911d4b63e1e63d8dc502d885aee))
+* **FEAT-000:** cierre: decisiones promovidas a design.md y progreso archivado ([e80b102](https://github.com/esotomayor-sms/alta-personas/commit/e80b1027d0534ad594a58c97ff81dca54ab0734f))
+
 ## [0.1.1](https://github.com/esotomayor-sms/alta-personas/compare/v0.1.0...v0.1.1) (2026-12-17)
 
 
