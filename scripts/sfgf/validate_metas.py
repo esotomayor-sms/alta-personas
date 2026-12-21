@@ -73,8 +73,13 @@ def _errores_del_modo_gate3(fid: str, uat: dict[str, Any]) -> list[str]:
         errores.append(
             f"{fid}: Gate 3 delegado sin los roles delegados o sin la evidencia de la delegación"
         )
+    if uat.get("completed_by") == "agente":
+        errores.append(
+            f"{fid}: RELEASED con un Gate 3 que completó un agente: la aceptación la completan "
+            "y firman personas"
+        )
     textos = [str(uat.get("receipt_ref") or ""), evidencia, *(str(r) for r in roles)]
-    if any("simulad" in t.lower() for t in textos):
+    if uat.get("simulated") is True or any("simulad" in t.lower() for t in textos):
         errores.append(
             f"{fid}: RELEASED con un Gate 3 simulado: hace falta la aceptación real o delegada"
         )

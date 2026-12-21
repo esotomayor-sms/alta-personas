@@ -15,10 +15,16 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag: ${{ steps.release.outputs.tag_name }}
     steps:
+      # Un PR que abre `github.token` no dispara workflows: el PR de release llegaba sin ningún
+      # check y solo se podía mergear con la opción de admin. Con un token propio (PAT fine-grained
+      # o GitHub App con contents y pull-requests de escritura) el PR corre CI y Gate como cualquier
+      # otro. Sin el secreto se usa `github.token` (ver README: límite documentado).
+      # Sin `release-type`: con ese input release-please v4 ignora `release-please-config.json`
+      # (secciones del CHANGELOG, actualización de `uv.lock`) y `.release-please-manifest.json`.
       - uses: googleapis/release-please-action@v4
         id: release
         with:
-          release-type: python
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
   publish:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'

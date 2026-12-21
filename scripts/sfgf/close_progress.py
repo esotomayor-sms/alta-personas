@@ -18,7 +18,13 @@ import sys
 
 from .helpers import find_spec, load_yaml, repo_root
 
-_DECISION_IDS = re.compile(r"\bD-\d{2}\b")
+# `D-01`, `D-1` o `D1`: se normalizan a `D-01`. Antes solo se reconocía `D-01`, y un progreso con
+# `D1`…`D15` se archivaba sin promover ninguna decisión.
+_DECISION_IDS = re.compile(r"\bD-?(\d{1,3})\b")
+
+
+def _ids(texto: str) -> set[str]:
+    return {f"D-{int(n):02d}" for n in _DECISION_IDS.findall(texto)}
 
 
 def main() -> int:
@@ -34,9 +40,9 @@ def main() -> int:
     if not progress.is_file():
         return 0
     design = spec / "design.md"
-    decisions = set(_DECISION_IDS.findall(progress.read_text(encoding="utf-8")))
+    decisions = _ids(progress.read_text(encoding="utf-8"))
     design_text = design.read_text(encoding="utf-8") if design.is_file() else ""
-    missing = decisions - set(_DECISION_IDS.findall(design_text))
+    missing = decisions - _ids(design_text)
     if missing:
         print(
             f"error: decisiones sin promover a design.md: {', '.join(sorted(missing))}",

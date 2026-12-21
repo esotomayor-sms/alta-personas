@@ -6,7 +6,9 @@ Uso: python -m scripts.sfgf.set_status --feature FEAT-002 --to SPEC_APPROVED
 from __future__ import annotations
 
 import argparse
+import re
 import sys
+from datetime import UTC, datetime
 
 from .gate2_registro import RegistroError, validar_reporte_gate2_aprobado
 from .helpers import find_spec, load_yaml, write_yaml
@@ -23,6 +25,7 @@ _PAST_GATE1 = {
 }
 # Máquina de estados de 04-gestion-de-proyectos-feature-driven.md §3. Saltearse un estado deja la
 # telemetría sin la transición (por ejemplo, SPEC_APPROVED → INDEPENDENT_VALIDATION).
+_PR = re.compile(r"https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/[0-9]+")
 _TRANSICIONES = {
     "DISCOVERY": {"SPECIFYING"},
     "SPECIFYING": {"SPEC_APPROVED"},
@@ -64,6 +67,11 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--feature", required=True)
     parser.add_argument("--to", required=True)
+    parser.add_argument(
+        "--pr",
+        default="",
+        help="con --to RELEASED: URL del PR de la Feature cuyo merge a main es el release",
+    )
     args = parser.parse_args()
     spec = find_spec(args.feature)
     if not spec:
@@ -110,6 +118,18 @@ def main() -> int:
     if args.to == "RELEASED" and (errores := release_errors(args.feature, lifecycle)):
         print("error: " + "; ".join(errores), file=sys.stderr)
         return 1
+    if args.to == "RELEASED" and not _PR.fullmatch(args.pr):
+        print(
+            "error: RELEASED exige --pr con la URL del PR de la Feature "
+            "(https://github.com/<org>/<repo>/pull/<n>): su merge es el release",
+            file=sys.stderr,
+        )
+        return 1
+    if args.to == "RELEASED":
+        lifecycle.setdefault("gate_3_client_uat", {})["merged_pr_url"] = args.pr
+        meta.setdefault("telemetry", {})["released_at"] = datetime.now(UTC).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        )
     lifecycle["status"] = args.to
     write_yaml(meta_path, meta)
     print(f"[status] {args.feature} → {args.to}")
