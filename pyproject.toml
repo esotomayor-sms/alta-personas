@@ -1,6 +1,6 @@
 [project]
 name = "alta-personas"
-version = "0.1.1"
+version = "0.1.2"
 description = "alta-personas"
 requires-python = ">=3.12"
 dependencies = [
