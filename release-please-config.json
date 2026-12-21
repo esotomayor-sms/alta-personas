@@ -1,16 +1,56 @@
 {
+  "include-component-in-tag": false,
   "packages": {
     ".": {
       "release-type": "python",
       "changelog-sections": [
-        { "type": "feat", "section": "Features", "hidden": false },
-        { "type": "fix", "section": "Bugfixes", "hidden": false },
-        { "type": "test", "section": "Tests", "hidden": false },
-        { "type": "refactor", "section": "Refactor", "hidden": false },
-        { "type": "spec", "section": "Specs", "hidden": false },
-        { "type": "steering", "section": "Fábrica", "hidden": false },
-        { "type": "docs", "section": "Documentación", "hidden": false },
-        { "type": "chore", "section": "Miscelánea", "hidden": true }
+        {
+          "type": "feat",
+          "section": "Features",
+          "hidden": false
+        },
+        {
+          "type": "fix",
+          "section": "Bugfixes",
+          "hidden": false
+        },
+        {
+          "type": "test",
+          "section": "Tests",
+          "hidden": false
+        },
+        {
+          "type": "refactor",
+          "section": "Refactor",
+          "hidden": false
+        },
+        {
+          "type": "spec",
+          "section": "Specs",
+          "hidden": false
+        },
+        {
+          "type": "steering",
+          "section": "Fábrica",
+          "hidden": false
+        },
+        {
+          "type": "docs",
+          "section": "Documentación",
+          "hidden": false
+        },
+        {
+          "type": "chore",
+          "section": "Miscelánea",
+          "hidden": true
+        }
+      ],
+      "extra-files": [
+        {
+          "type": "toml",
+          "path": "uv.lock",
+          "jsonpath": "$.package[?(@.name.value=='alta-personas')].version"
+        }
       ]
     }
   }
