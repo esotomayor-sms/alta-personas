@@ -79,8 +79,8 @@ def existe_commit(sha: str) -> bool:
     return bool(sha) and _git("cat-file", "-e", f"{sha}^{{commit}}").returncode == 0
 
 
-def es_ancestro(sha: str) -> bool:
-    return _git("merge-base", "--is-ancestor", sha, "HEAD").returncode == 0
+def es_ancestro(sha: str, hasta: str = "HEAD") -> bool:
+    return _git("merge-base", "--is-ancestor", sha, hasta).returncode == 0
 
 
 def archivos_de_resultado(spec: Path, feature_id: str) -> set[str]:
@@ -121,7 +121,7 @@ def _blob(rev: str, ruta: str) -> str | None:
     return proc.stdout.strip() if proc.returncode == 0 else None
 
 
-def _vienen_de_la_base(evaluado: str, rutas: set[str]) -> set[str]:
+def _vienen_de_la_base(evaluado: str, rutas: set[str], hasta: str = "HEAD") -> set[str]:
     """Rutas cuyo cambio posterior al commit evaluado vino entero de la rama base.
 
     Una ruta es «de la base» si la Feature no la tocó hasta el commit evaluado (su contenido ahí es
@@ -133,7 +133,7 @@ def _vienen_de_la_base(evaluado: str, rutas: set[str]) -> set[str]:
     if base is None or not rutas:
         return set()
     # Sobre la base misma (HEAD ya está en ella) todo coincidiría con la base: ahí no hay excepción.
-    if _git("merge-base", "--is-ancestor", "HEAD", base).returncode == 0:
+    if _git("merge-base", "--is-ancestor", hasta, base).returncode == 0:
         return set()
     proc = _git("merge-base", evaluado, base)
     if proc.returncode != 0 or not proc.stdout.strip():
@@ -142,17 +142,20 @@ def _vienen_de_la_base(evaluado: str, rutas: set[str]) -> set[str]:
     return {
         ruta
         for ruta in rutas
-        if _blob("HEAD", ruta) == _blob(base, ruta) and _blob(evaluado, ruta) == _blob(comun, ruta)
+        if _blob(hasta, ruta) == _blob(base, ruta) and _blob(evaluado, ruta) == _blob(comun, ruta)
     }
 
 
-def cambios_fuera_del_resultado(evaluado: str, spec: Path, permitidos: set[str]) -> list[str]:
+def cambios_fuera_del_resultado(
+    evaluado: str, spec: Path, permitidos: set[str], hasta: str | None = None
+) -> list[str]:
     """Cambios rastreados posteriores al commit evaluado que no son de resultado ni de la base."""
-    diff = _git("diff", "-z", "--name-only", evaluado, "HEAD")
+    # `hasta`: un commit concreto (el HEAD que se mostró en el Gate 3). Sin él, HEAD y el árbol.
+    diff = _git("diff", "-z", "--name-only", evaluado, hasta or "HEAD")
     if diff.returncode != 0:
         raise RegistroError(f"git diff contra {evaluado[:12]} falló: {diff.stderr.strip()[:200]}")
-    arbol = _git("diff", "-z", "--name-only", "HEAD")
-    if arbol.returncode != 0:
+    arbol = _git("diff", "-z", "--name-only", "HEAD") if hasta is None else None
+    if arbol is not None and arbol.returncode != 0:
         raise RegistroError(f"git diff contra HEAD falló: {arbol.stderr.strip()[:200]}")
     historial = f"{spec.relative_to(repo_root()).as_posix()}/gate2-history/"
 
@@ -163,25 +166,36 @@ def cambios_fuera_del_resultado(evaluado: str, spec: Path, permitidos: set[str])
             and not ruta.startswith("docs/showcase/")
         )
 
-    sin_commitear = {r for r in _rutas(arbol.stdout) if _ajena(r)}
+    sin_commitear = {r for r in _rutas(arbol.stdout) if _ajena(r)} if arbol is not None else set()
     commiteados = {r for r in _rutas(diff.stdout) if _ajena(r)} - sin_commitear
     # Lo que no está commiteado nunca se ampara en la base.
-    return sorted(sin_commitear | (commiteados - _vienen_de_la_base(evaluado, commiteados)))
+    de_la_base = _vienen_de_la_base(evaluado, commiteados, hasta or "HEAD")
+    return sorted(sin_commitear | (commiteados - de_la_base))
 
 
-def exigir_codigo_evaluado(evaluado: str, spec: Path, feature_id: str) -> None:
-    """El reporte vale para el árbol actual: commit existente, ancestro y el resto, resultado."""
+def exigir_codigo_evaluado(
+    evaluado: str, spec: Path, feature_id: str, hasta: str | None = None
+) -> None:
+    """El reporte vale para el código: commit existente, ancestro y el resto, resultado.
+
+    Sin `hasta` revisa HEAD y el árbol de trabajo; con `hasta` (un commit), ese commit.
+    """
+    destino = hasta or "HEAD"
+    if hasta is not None and not existe_commit(hasta):
+        raise RegistroError(f"el commit {hasta[:12]} no existe en este repositorio")
     if not existe_commit(evaluado):
         raise RegistroError(
             f"el commit evaluado {evaluado[:12]} no existe en este repositorio "
             "(¿se clonó el historial completo?)"
         )
-    if not es_ancestro(evaluado):
+    if not es_ancestro(evaluado, destino):
         raise RegistroError(
-            f"el commit evaluado {evaluado[:12]} no es ancestro de HEAD: "
+            f"el commit evaluado {evaluado[:12]} no es ancestro de {destino[:12]}: "
             "el reporte es de otro código"
         )
-    ajenos = cambios_fuera_del_resultado(evaluado, spec, archivos_de_resultado(spec, feature_id))
+    ajenos = cambios_fuera_del_resultado(
+        evaluado, spec, archivos_de_resultado(spec, feature_id), hasta
+    )
     if ajenos:
         lista = ", ".join(ajenos[:_MAX_MOSTRADOS]) + (
             f" (+{len(ajenos) - _MAX_MOSTRADOS} más)" if len(ajenos) > _MAX_MOSTRADOS else ""

@@ -55,7 +55,26 @@ def release_errors(fid: str, lifecycle: dict[str, Any]) -> list[str]:
     if any("simulado" in f.lower() for f in firmas):
         errores.append(f"{fid}: RELEASED con firmas simuladas: hacen falta las firmas reales")
     errores += _errores_del_modo_gate3(fid, uat)
+    errores += _errores_de_la_version_mostrada(fid, lifecycle, uat)
     return errores
+
+
+def _errores_de_la_version_mostrada(
+    fid: str, lifecycle: dict[str, Any], uat: dict[str, Any]
+) -> list[str]:
+    """Con el esquema 2 del Gate 3, lo mostrado tiene que ser lo evaluado por el Gate 2.
+
+    Un registro anterior (sin `uat_schema`) se lee con la regla vigente cuando se registró, también
+    en `RELEASED`: recopiar el tooling no puede dejar en rojo el `main` de un producto liberado.
+    """
+    if uat.get("uat_schema") != 2:
+        return []
+    evaluado = (lifecycle.get("gate_2_antigravity_validation") or {}).get("last_evaluated_commit")
+    if not uat.get("previewed_head") or uat.get("previewed_sha") != evaluado:
+        return [
+            f"{fid}: el Gate 3 no registra como versión mostrada el commit evaluado por el Gate 2"
+        ]
+    return []
 
 
 def _errores_del_modo_gate3(fid: str, uat: dict[str, Any]) -> list[str]:

@@ -15,14 +15,14 @@ puede llevar caracteres de shell aunque el nombre de la rama sea malicioso.
 Reglas:
 - `feat/FEAT-NNN-…` y `fix/FEAT-NNN-…` / `fix/BUG-NNN-…`: Gate 2 sobre esa Feature.
 - `spec/FEAT-NNN-…`: el PR de la spec, separado del de implementación; no lleva Gate 2 (todavía no
-  hay código que auditar) y no puede tocar `src/`, `tests/` ni `scripts/showcase/guion.py`.
-- Cualquier otra rama pasa sin Gate 2 SOLO si no toca `src/`, `.kiro/specs/`, `tests/` ni
-  `scripts/showcase/guion.py`. Si los toca, falla: antes, `gate.yml` omitía el Gate 2 con el job
-  en verde ante una rama sin Feature, y un PR con otro nombre de rama esquivaba el control si el
-  job era un status check obligatorio. Los tests y el guion del Gate 3 son evidencia de una
-  Feature: una rama `chore/` podía debilitarlos sin evaluación. `scripts/sfgf/` y el resto del kit
-  del Gate 3 (tooling que se prueba en SF-GF), `.github/` y la configuración quedan fuera de este
-  control y los cuida CODEOWNERS.
+  hay código que auditar) y no puede tocar `src/` ni la evidencia (`_EVIDENCIA`).
+- Cualquier otra rama pasa sin Gate 2 SOLO si no toca `src/`, `.kiro/specs/` ni la evidencia
+  (`tests/`, el guion del Gate 3, y la semilla, el `Dockerfile` y el `compose.yaml` de la
+  preview). Si los toca, falla: antes, `gate.yml` omitía el Gate 2 con el job en verde ante una
+  rama sin Feature, y un PR con otro nombre de rama esquivaba el control si el job era un status
+  check obligatorio. `scripts/sfgf/` (incluida la preview común) y el resto del kit del Gate 3
+  (tooling que se prueba en SF-GF), `.github/` y la configuración quedan fuera de este control y
+  los cuida CODEOWNERS.
 Salida: 0 = OK, 1 = rama que toca código o specs sin pasar por el Gate 2, 2 = error de uso o de git.
 """
 
@@ -39,8 +39,17 @@ _CON_GATE = {"feat", "fix"}
 _SOLO_SPEC = {"spec"}
 # Del kit del Gate 3, solo el guion es evidencia de la Feature (sus pasos los escribe cada Feature);
 # `planilla.py` y `registrar_aceptacion.py` son tooling del framework, como `scripts/sfgf/`.
-_SENSIBLES = ("src/", ".kiro/specs/", "tests/", "scripts/showcase/guion.py")
-_SENSIBLES_EN_SPEC = ("src/", "tests/", "scripts/showcase/guion.py")
+# Lo que define qué ve el cliente en la preview también es evidencia: la imagen, el compose y la
+# semilla del producto (el código común de la preview, `scripts/sfgf/preview.py`, es tooling).
+_EVIDENCIA = (
+    "tests/",
+    "scripts/showcase/guion.py",
+    "scripts/preview/",
+    "Dockerfile",
+    "compose.yaml",
+)
+_SENSIBLES = ("src/", ".kiro/specs/", *_EVIDENCIA)
+_SENSIBLES_EN_SPEC = ("src/", *_EVIDENCIA)
 
 
 def feature_de_la_rama(head_ref: str) -> str | None:
@@ -112,7 +121,7 @@ def main() -> int:
             f"error: la rama {args.head_ref!r} toca código, tests o specs "
             "sin pasar por el Gate 2:\n  "
             + "\n  ".join(tocados[:10])
-            + "\nUna rama que cambia src/, tests/, scripts/showcase/guion.py o .kiro/specs/ "
+            + "\nUna rama que cambia src/, .kiro/specs/, tests/ o la preview del producto "
             "debe llamarse "
             "feat/FEAT-NNN-… o "
             "fix/BUG-NNN-… (Gate 2 sobre esa Feature); si solo cambia la spec, spec/FEAT-NNN-….",

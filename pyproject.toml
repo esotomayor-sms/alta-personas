@@ -43,6 +43,17 @@ app_factory = "alta_personas.app:crear_app"
 #   "delegado": igual, y el arquitecto puede firmar por un cliente sin cuenta con
 #               `--en-nombre-de` y `--evidencia` (queda registrado).
 gate1_modo = "delegado"
+# Gate 3: roles que firman la aceptación UAT (los nombres van en el recibo, fuera del repositorio).
+gate3_firmantes = ["Cliente — Responsable de la mesa de entradas (SMS)", "Spec Architect"]
+
+# Preview de las Features (scripts.sfgf.preview). El producto no tiene ruta de salud propia (fuera
+# de alcance de FEAT-000): se usa /openapi.json, que design.md §3.2 declara expuesto. SQLite es el
+# motor que declara tech.md, así que el perfil ligero es representativo y no hay perfil completo.
+[tool.sfgf.preview]
+comando = "uvicorn alta_personas.main:app --host {host} --port {puerto} --no-access-log"
+salud = "/openapi.json"
+entorno = { AP_DATABASE_URL = "sqlite:///{base}" }
+perfil_por_defecto = "ligero"
 
 [tool.ruff]
 line-length = 100

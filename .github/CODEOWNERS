@@ -17,5 +17,13 @@
 # Documentación del sistema
 /docs/                    @esotomayor-sms @esotomayor-sms
 
+# Evidencia de las Features y lo que se despliega en la preview
+/tests/                   @esotomayor-sms
+/scripts/showcase/        @esotomayor-sms
+/scripts/preview/         @esotomayor-sms
+/Dockerfile               @esotomayor-sms
+/compose.yaml             @esotomayor-sms
+/pyproject.toml           @esotomayor-sms
 # Seguridad
 /semgrep-rules/           @esotomayor-sms
+/.gitleaksignore          @esotomayor-sms
