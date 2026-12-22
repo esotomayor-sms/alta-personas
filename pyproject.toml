@@ -45,6 +45,12 @@ app_factory = "alta_personas.app:crear_app"
 gate1_modo = "delegado"
 # Gate 3: roles que firman la aceptación UAT (los nombres van en el recibo, fuera del repositorio).
 gate3_firmantes = ["Cliente — Responsable de la mesa de entradas (SMS)", "Spec Architect"]
+# Gate 3, firmas del recibo (`ssh-keygen -Y sign -n sfgf-uat`): claves públicas permitidas e
+# identidad de cada rol. Un rol delegado se verifica con la identidad del Spec Architect.
+gate3_firmas = ".kiro/allowed_signers"
+
+[tool.sfgf.gate3_identidades]
+"Spec Architect" = "esotomayor@sms-sudamerica.com"
 
 # Preview de las Features (scripts.sfgf.preview). El producto no tiene ruta de salud propia (fuera
 # de alcance de FEAT-000): se usa /openapi.json, que design.md §3.2 declara expuesto. SQLite es el
