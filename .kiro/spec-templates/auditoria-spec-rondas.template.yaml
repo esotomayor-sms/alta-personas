@@ -1,0 +1,22 @@
+# Registro de las rondas de la auditoría spec-only (opcional). Copiar a la carpeta de la Feature como
+# `auditoria-spec-rondas.yaml`. Lo valida `python -m scripts.sfgf.rondas_auditoria_spec validar`.
+#
+# Ronda 1: `ciega` y completa. Desde la 2: `verificacion` (comprueba las correcciones y audita solo lo
+# que cambió, con `rondas-previas.md`). La última puede ser `cierre` (opcional): lleva el historial y
+# el diff acumulado, y agrega `verdict: CERRADA | CON_RESERVAS` a la ronda (CON_RESERVAS exige un
+# CRITICAL o HIGH entre sus hallazgos). Un hallazgo se decide una vez y no se reabre sin evidencia
+# nueva.
+schema_version: '1.0'
+feature_id: FEAT-XXX
+rounds:
+  - round: 1
+    kind: ciega                  # ciega | verificacion | cierre
+    contract_commit: abc1234     # commit del contrato que se auditó
+    findings:
+      - id: R1-01                # R<ronda>-NN
+        severity: HIGH           # CRITICAL | HIGH | MEDIUM | LOW
+        clause: REQ-01.2         # cláusula o propiedad afectada (o `transversal`)
+        summary: Una línea con lo que dice el informe
+        disposition: ABIERTO     # ABIERTO | CORREGIDO | ACEPTADO | FALSO_POSITIVO
+        reason: ''               # CORREGIDO: qué cambió. ACEPTADO / FALSO_POSITIVO: por qué
+        decided_by: ''           # ACEPTADO / FALSO_POSITIVO: la persona que decidió

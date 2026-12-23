@@ -1,4 +1,8 @@
 # Auditar la spec con Kiro (Gate 1, segunda opinión spec-only)
+
+**Es opcional**: `sign_gate1` no la exige. Sirve de segunda opinión; quien firma decide qué corregir y
+cuándo cortar las rondas.
+
 Receta para auditar el contrato de una Feature **antes de firmar el Gate 1**, con una sesión de Kiro
 y sin clave de API. Hace lo mismo que `sfgf-gatekeeper run --mode spec-only` (las mismas preguntas),
 con una diferencia: el Gatekeeper arma el clean-room y valida el formato por código; acá el
@@ -7,7 +11,8 @@ clave de Gemini y querés las garantías del Gatekeeper, usá `docs/07` §2.3 en
 **Automatizada**: la skill `sfgf-auditar-spec` (`.kiro/skills/`) hace estos pasos salvo los de la
 sesión del auditor: arma el clean-room, deja el prompt listo, abre la ventana y, con el informe
 guardado, verifica el modelo, cuenta y registra. No usa un sub-agente: en Kiro IDE 1.7.2 un agente
-propio delegado no respetó ni su `model` ni sus `permissions` (ciclo `alta-personas`).
+propio delegado no respetó ni su `model` ni sus `permissions` (verificado en un ciclo de prueba
+de SF-GF; el detalle está en el CHANGELOG del tooling).
 
 Las preguntas vienen del prompt `04_spec_only_auditor.md` del Gatekeeper (0.4.0). Si el Gatekeeper
 cambia ese prompt, actualizá esta receta.
@@ -37,21 +42,46 @@ cambia ese prompt, actualizá esta receta.
 3. **Pegá el prompt de abajo** y esperá el informe completo.
 4. **Guardá la respuesta tal cual** en el directorio de evidencia definido para la auditoría. No la
    edites: es la evidencia que queda registrada.
-5. Para una Feature XS, contá solo `CRITICAL` y `HIGH` con ámbito
+5. **Contá los hallazgos bloqueantes.** Para una Feature XS, solo `CRITICAL` y `HIGH` con ámbito
    `CONTRADICCION_DIRECTA` que citen una decisión aprobada y dos pasajes incompatibles de
-   `requirements.md`. Cada pasaje debe identificar su `REQ` y reproducir exactamente el texto
-   aprobado. `FUNCIONAL` y `PLATAFORMA` son
-   recomendaciones o deudas y no bloquean. En otras tallas, contá `CRITICAL` y `HIGH`.
+   `requirements.md` (cada pasaje identifica su `REQ` y reproduce exactamente el texto aprobado);
+   `FUNCIONAL` y `PLATAFORMA` son recomendaciones o deudas. En otras tallas, `CRITICAL` y `HIGH`.
+   Dejan la auditoría sin quedar en verde, pero no impiden firmar.
 6. **Registrá la auditoría** en el repo de la Feature:
    ```bash
    uv run python -m scripts.sfgf.registrar_auditoria_spec --feature FEAT-XXX --ejecutor kiro \
        --modelo <ID de /model> --informe informe.md --bloqueantes-abiertos <N> \
        --resumen "<qué se encontró y qué se corrigió>"
    ```
-7. Para una Feature XS, una contradicción directa se eleva al Spec Architect, quien decide si abre
-   un Change Request. El auditor no corrige ni reabre el contrato. Las deudas se registran y, con
-   `0` bloqueantes, no invalidan la auditoría. Para otras tallas, cualquier cambio de contrato se
-   hace en otra sesión, se commitea y se repite desde el paso 1; luego seguí con `sign_gate1`.
+7. **Decidí qué corregir.** No hace falta llegar a `0` para firmar. En una Feature XS, una
+   contradicción directa se eleva al Spec Architect, quien decide si abre un Change Request: el
+   auditor no corrige ni reabre el contrato. En otras tallas, si corregís algo, hacelo en otra
+   sesión (no la del auditor) y commiteá: un cambio en `requirements.md` obliga a repetir el análisis
+   de requisitos (`registrar_analisis`). Otra ronda de auditoría es opcional y usa una **sesión
+   nueva** desde el paso 1. Después seguí con `sign_gate1`. Anotá cada hallazgo y qué se decidió
+   en el registro de rondas (ver «Rondas»).
+
+## Rondas
+Una auditoría que vuelve a recorrer todo el contrato en cada ronda, en una sesión sin memoria,
+repite hallazgos y no converge. Para evitarlo:
+- **Ronda 1: ciega y completa.** Es la que usa el prompt de abajo. Conserva la independencia.
+- **Después de cada ronda, el registro.** Pasá cada hallazgo a `auditoria-spec-rondas.yaml` (plantilla:
+  `.kiro/spec-templates/auditoria-spec-rondas.template.yaml`) y decidí uno por uno: `CORREGIDO`
+  (qué cambió), `ACEPTADO` o `FALSO_POSITIVO` (por qué, y quién decidió). `ABIERTO` no se admite
+  al preparar otra ronda.
+- **Desde la ronda 2: verificación.** `python -m scripts.sfgf.rondas_auditoria_spec estado` dice qué
+  sigue; `preparar` deja `rondas-previas.md` en el clean-room (lo decidido y las cláusulas y
+  propiedades que cambiaron desde la ronda anterior) y se usa el prompt «de la ronda de
+  verificación», al final de esta receta. Esa ronda comprueba las correcciones y audita solo lo
+  que cambió: no vuelve a levantar lo aceptado ni lo descartado.
+- **Ronda de cierre (opcional).** Después de las rondas de verificación, `preparar` con `cierre` deja
+  en el clean-room el historial completo y el diff acumulado desde la ronda 1, y se usa el prompt «de
+  la ronda de cierre». Comprueba que las correcciones siguen vigentes y que los cambios de rondas
+  distintas no chocan, y da un veredicto: `CERRADA` o `CON_RESERVAS`. Conviene un modelo distinto de
+  los que auditaron antes. Es la última ronda: no se hace otra después.
+- **Cuándo parar.** Cuando una ronda no deja `CRITICAL` ni `HIGH` válidos, o a las 3 rondas. Nada de
+  esto bloquea `sign_gate1`.
+
 ## Prompt para la sesión del auditor
 Sos un **auditor independiente de especificaciones**. Todavía no hay código: revisás
 `requirements.md` y `design.md` como segunda opinión antes de la firma del cliente. Que no haya
@@ -106,6 +136,15 @@ Preguntas por propiedad:
 - ¿La **estrategia** cubre el dominio que declara el enunciado? Una estrategia más estrecha (rangos,
   longitudes, roles, alfabetos) es una propiedad débil.
 
+Criterio de severidad (aplicalo antes de poner `CRITICAL` o `HIGH`). Solo van con esas severidades:
+1. una contradicción que cambia el resultado observable;
+2. un comportamiento observable que el contrato no define o no deja verificable, donde debería
+   (los casos marcados `HIGH` arriba);
+3. una falla de seguridad o de integridad de datos **concreta**, con el escenario que la produce.
+Todo lo demás es `MEDIUM` o `LOW`: higiene y redacción, preferencias, defensa en profundidad,
+cobertura futura, mejoras. Ante la duda entre `HIGH` y `MEDIUM`, poné `MEDIUM` y describí el
+escenario que justificaría subirlo.
+
 Formato de la respuesta para una Feature sin `auditoria-xs-alcance.yaml`: una lista con un ítem por
 hallazgo, con `severidad` (`CRITICAL`, `HIGH`, `MEDIUM` o `LOW`), `cláusula o propiedad afectada`,
 `qué dice el texto` y `cómo corregirlo`. Al final, una línea con el total de `CRITICAL`, `HIGH`,
@@ -116,7 +155,7 @@ Si el clean-room incluye `auditoria-xs-alcance.yaml`, la Feature tiene alcance X
 propongas cambios a una decisión o exclusión aprobada. Una recomendación se dirige al Spec
 Architect, quien decide si abre un Change Request. Solo una contradicción directa demostrable entre
 dos pasajes aprobados contra una `decisión aprobada` del manifiesto puede tener severidad
-`CRITICAL` o `HIGH` y bloquear Gate 1. Citá los dos `REQ` cubiertos por la decisión y reproducí
+`CRITICAL` o `HIGH` y contar como bloqueante. Citá los dos `REQ` cubiertos por la decisión y reproducí
 literalmente sus textos de
 `requirements.md`; una cita sin los dos pasajes no es una contradicción registrable. Las
 observaciones funcionales y de plataforma son `MEDIUM` o `LOW`; las de plataforma son deuda.
@@ -179,3 +218,53 @@ en profundidad o deuda no es una contradicción directa y no puede bloquear.
 - **Sí queda registrado**: el modelo y su familia, la del constructor, el hash del contrato
   auditado, el informe completo y quién lo registró.
 - **No reemplaza** la firma del cliente: audita el contrato, no la intención del negocio.
+
+## Prompt de la ronda de cierre
+Sos un **auditor independiente de especificaciones** en la **ronda de cierre**: el contrato pasó por
+varias rondas de auditoría y de corrección, y vos das el veredicto final. Todavía no hay código. No
+modifiques ningún archivo. En el clean-room tenés `rondas-previas.md` con el historial completo (todas
+las rondas y lo que se decidió con cada hallazgo) y el diff acumulado desde la ronda 1. **No es una
+auditoría completa.**
+
+1. Leé `rondas-previas.md`, `requirements.md`, `design.md` y las políticas de `.kiro/steering/`.
+2. **Correcciones vigentes**: para cada hallazgo `CORREGIDO` de **cualquier** ronda, comprobá que el
+   texto actual todavía lo resuelve y que un cambio posterior no lo deshizo ni lo contradijo.
+3. **Aceptados y falsos positivos**: no los reportes. Solo si un cambio posterior los contradice o
+   cambia su supuesto, y entonces citá ese cambio.
+4. **Coherencia del conjunto**: con el diff acumulado, buscá choques entre cambios hechos en rondas
+   distintas (contradicciones, precedencia, idempotencia, errores, propiedades que ya no cubren
+   su cláusula). El foco es lo que cambió y lo que lo cita o es citado por eso.
+5. No recorras el resto del contrato ni abras temas nuevos fuera de lo que cambió.
+6. Aplicá el **mismo criterio de severidad** de la ronda ciega. Cada reserva es un hallazgo; solo los
+   `CRITICAL` y `HIGH` válidos hacen que el veredicto sea `CON_RESERVAS`.
+
+Formato de la respuesta: el de la ronda ciega, incluido el formato obligatorio de informe XS si el
+clean-room trae `auditoria-xs-alcance.yaml`. Antes de la línea de totales, agregá
+`Verificados: <N> de <M> corregidos.` y, como última línea, `Veredicto: CERRADA` (ningún `CRITICAL`
+ni `HIGH`) o `Veredicto: CON_RESERVAS` (al menos uno).
+
+## Prompt de la ronda de verificación
+Sos un **auditor independiente de especificaciones** en una **ronda de verificación**: el contrato ya
+se auditó y se corrigió. Todavía no hay código. No modifiques ningún archivo. En el clean-room tenés
+`rondas-previas.md` con lo que se decidió antes y lo que cambió. **No es una auditoría completa**:
+lo que no cambió ya se auditó.
+
+1. Leé `rondas-previas.md`, `requirements.md`, `design.md` y las políticas de `.kiro/steering/`.
+2. **Corregidos**: para cada uno, comprobá en el texto actual que la corrección existe, resuelve el
+   problema y no introduce una contradicción. Si no, reportalo como hallazgo con origen
+   `REABIERTO R<ronda>-<NN>`.
+3. **Aceptados y falsos positivos**: no los reportes de nuevo, ni con otras palabras. Solo si el
+   texto cambió y hay evidencia nueva, y entonces citala.
+4. **Lo que cambió**: auditá únicamente las cláusulas y propiedades de la sección «Qué cambió» y las
+   que las citan o las citan a ellas, con las preguntas de la ronda ciega (atomicidad,
+   verificabilidad, EARS, contradicción, precedencia, idempotencia, errores, propiedades). Si el
+   archivo dice que no hay base para comparar, auditá todo el contrato.
+5. No recorras ni reportes el resto del contrato.
+6. Aplicá el **mismo criterio de severidad** de la ronda ciega: `CRITICAL` o `HIGH` solo para una
+   contradicción observable, un comportamiento observable indefinido o una falla de seguridad o de
+   datos concreta. Lo demás es `MEDIUM` o `LOW`.
+
+Formato de la respuesta: el mismo de la ronda ciega, incluido el formato obligatorio de informe XS
+si el clean-room trae `auditoria-xs-alcance.yaml`. Indicá el origen (`NUEVO` o `REABIERTO R<ronda>-<NN>`)
+al comienzo de `qué dice el texto` (`qué dice el contrato` en XS). Antes de la línea de totales,
+agregá `Verificados: <N> de <M> corregidos.` Si no hay nada que reportar, decilo explícitamente.
