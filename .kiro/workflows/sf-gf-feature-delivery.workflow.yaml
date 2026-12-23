@@ -3,8 +3,11 @@ description: >
   Construcción de una Feature con TDD de doble bucle y revisión interna multi-modelo.
   El Gate 2 (Antigravity) NO se ejecuta acá: corre en CI como status check, sobre la
   copia limpia de la rama, para mantener la separación de poderes (el constructor no se
-  audita a sí mismo). El diseño y las tareas ya fueron aprobados en el Gate 1; este
-  workflow los consume, no los regenera. El worktree lo crea la persona con
+  audita a sí mismo). CI usa el paquete `sfgf-gatekeeper`, publica `gate-report`, y solo después
+  `registrar_gate2` crea un commit de resultado que el siguiente CI valida con `verificar_gate2`.
+  No se permite ejecutar Gate 2 localmente. La matriz de sesiones y aislamiento del framework
+  asigna la autoridad y el contexto excluido de cada fase. El diseño y las tareas ya fueron
+  aprobados en el Gate 1; este workflow los consume, no los regenera. El worktree lo crea la
   `scripts.sfgf.create_worktree` antes de abrir Kiro; el primer paso lo verifica, no lo crea.
 
   ANTES DE USARLO en un producto: reemplazar MODEL_CODER, MODEL_A y MODEL_B por los IDs reales
@@ -19,7 +22,7 @@ steps:
   - type: step
     id: setup-worktree
     agent: wf-coder
-    modelId: "glm-5"   # TODO: ID real de `/model`; familia distinta a MODEL_A y MODEL_B
+    modelId: "grok-4.7"   # TODO: ID real de `/model`; familia distinta a MODEL_A y MODEL_B
     effortLevel: low
     prompt: >
       En {{worktree_path}}, verificá que sea un worktree limpio para {{feature_id}} y que la rama
@@ -33,8 +36,8 @@ steps:
       Si falla, detenete y reportalo: el contrato no puede cambiar en construcción, y la Feature
       no debe quedar en AGENT_BUILDING.
 
-      Archivá la evidencia canónica que dejó una corrida anterior antes de usar cualquier
-      veredicto. Ejecutá exactamente:
+      Archivá evidencia canónica de una corrida anterior antes de iniciar los bucles, para que un
+      veredicto viejo no los corte. Ejecutá exactamente:
         uv run python -m scripts.sfgf.archive_workflow_artifacts --feature {{feature_id}} --phase setup
       Si falla, detenete: no muevas archivos a mano, no sigas enlaces simbólicos y no toques
       .agents/tasks. El control archiva solo los informes canónicos de esta Feature bajo
@@ -87,7 +90,7 @@ steps:
       - type: step
         id: execute-tdd-waves
         agent: wf-coder
-        modelId: "glm-5"
+        modelId: "grok-4.7"
         effortLevel: high
         artifacts:
           progress: "{{worktree_path}}/{{progress_path}}"
@@ -120,11 +123,10 @@ steps:
       - type: step
         id: archive-before-internal-review
         agent: wf-coder
-        modelId: "glm-5"
+        modelId: "grok-4.7"
         effortLevel: low
         prompt: >
-          Antes de iniciar la revisión paralela de esta iteración, en {{worktree_path}} ejecutá
-          exactamente:
+          Antes de abrir las dos revisiones internas, ejecutá en {{worktree_path}}:
             uv run python -m scripts.sfgf.archive_workflow_artifacts --feature {{feature_id}} --phase before-review
           Si falla, detenete. Este control archiva solo los informes canónicos actuales de esta
           Feature en una ruta iteration-NNN versionada, deja vacías las rutas canónicas para esta
@@ -176,8 +178,7 @@ steps:
         artifacts:
           internal_review: "{{worktree_path}}/{{spec_dir}}/internal-code-review.json"
         prompt: >
-          En {{worktree_path}}, validá primero las rutas canónicas actuales {{artifacts.review_a}} y
-          {{artifacts.review_b}}, sin seguir enlaces:
+          En {{worktree_path}}, validá primero las rutas canónicas actuales, sin seguir enlaces:
             uv run python -m scripts.sfgf.validar_informe_revision --report .kiro/workflow-runs/{{feature_id}}-review-a.md
             uv run python -m scripts.sfgf.validar_informe_revision --report .kiro/workflow-runs/{{feature_id}}-review-b.md
           Si falta cualquiera o alguno es inválido, la revisión no ocurrió: escribí en
@@ -190,7 +191,7 @@ steps:
   - type: step
     id: commit-and-handoff
     agent: wf-coder
-    modelId: "glm-5"
+    modelId: "grok-4.7"
     effortLevel: low
     prompt: >
       En {{worktree_path}}, verificá que el contrato no cambió durante la construcción:

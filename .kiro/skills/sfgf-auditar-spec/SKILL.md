@@ -5,11 +5,13 @@ description: Ejecuta la auditoría spec-only del Gate 1 de una Feature SF-GF por
 
 # SF-GF · Auditoría spec-only del Gate 1 (vía Kiro)
 
+**Es opcional**: `sign_gate1` no la exige y sus hallazgos no bloquean la firma.
+
 Automatiza la receta `.kiro/prompts/auditar-spec.md` (paso D6 de la guía 20) salvo lo que tiene que pasar en otra sesión: la persona elige el modelo del auditor, pega el prompt y guarda la respuesta. Todo lo demás lo hace esta skill.
 
 Es la vía Kiro: no usa clave de API y el aislamiento lo declara quien registra (`docs/07` §1.7 de SF-GF). La vía Gatekeeper (`sfgf-gatekeeper run --mode spec-only`, `docs/07` §2.3) es equivalente para `sign_gate1` y tiene más garantías, pero consume la clave de Gemini; esta skill no la ejecuta.
 
-**Por qué una ventana y no un sub-agente.** Se probó en el ciclo `alta-personas` (Kiro IDE 1.7.2, workflows habilitados): un agente propio de `.kiro/agents/` invocado como sub-agente se lanza como corrida de workflow (`agent://…`) y **no respeta** su `model` (corrió con el de la sesión) ni sus `permissions` (leyó `tasks.md`, fuera del clean-room). La ventana abierta sobre el clean-room es la única forma de aislar los archivos. Si una versión nueva de Kiro cambia eso, se vuelve a probar antes de cambiar esta skill.
+**Por qué una ventana y no un sub-agente.** Se probó en un ciclo de prueba de SF-GF (Kiro IDE 1.7.2, workflows habilitados): un agente propio de `.kiro/agents/` invocado como sub-agente se lanza como corrida de workflow (`agent://…`) y **no respeta** su `model` (corrió con el de la sesión) ni sus `permissions` (leyó `tasks.md`, fuera del clean-room). La ventana abierta sobre el clean-room es la única forma de aislar los archivos. Si una versión nueva de Kiro cambia eso, se vuelve a probar antes de cambiar esta skill.
 
 ## Constantes
 
@@ -65,6 +67,14 @@ Salida 1: pará y pedí otro auditor. Además, el ID del auditor tiene que **apa
 grep -rhoE '"modelId":"<ID del auditor>"' ~/.config/Kiro/logs/*/window*/exthost/kiro.kiroAgent/ 2>/dev/null | wc -l
 ```
 
+## Paso 2b. Qué ronda toca
+
+```bash
+uv run python -m scripts.sfgf.rondas_auditoria_spec estado --feature <FEAT>
+```
+
+Mostrale la recomendación a la persona. Si dice que no hace falta otra ronda o que se llegó al tope, **no sigas**: informalo y que decida ella. Si hay hallazgos abiertos, ayudala a decidir cada uno (Paso 6) antes de seguir. Con la **ronda 1** seguí el Paso 3 tal cual (ronda ciega y completa). Desde la **ronda 2** es de verificación: seguí el Paso 3 con las dos diferencias del Paso 3b.
+
 ## Paso 3. Clean-room y prompt
 
 ```bash
@@ -87,6 +97,26 @@ find "$LIMPIO" -type f | sort; wc -l "$LIMPIO.prompt.md"
 
 Solo el contrato, el checklist que `requirements.md` enlaza y el steering: nada de `tasks.md`, `analisis-requisitos.md`, progreso, revisiones ni código. El prompt no puede quedar vacío.
 
+## Paso 3b. Solo en una ronda de verificación o de cierre
+
+Con el clean-room armado (Paso 3), antes de abrir la ventana:
+
+```bash
+uv run python -m scripts.sfgf.rondas_auditoria_spec preparar --feature <FEAT> --destino "$LIMPIO"
+sed -n '/^## Prompt de la ronda de verificación/,$p' .kiro/prompts/auditar-spec.md | tail -n +2 > "$LIMPIO.prompt.md"
+```
+
+Eso agrega `rondas-previas.md` al clean-room (lo decidido y lo que cambió) y reemplaza el prompt por el de la ronda de verificación. Es lo único que el auditor ve de las rondas anteriores.
+
+**Ronda de cierre** (opcional, solo si `estado` la ofrece o la persona la pide): el historial completo y el diff acumulado desde la ronda 1, y el prompt de cierre. Sugerí un auditor distinto de los de las rondas anteriores.
+
+```bash
+uv run python -m scripts.sfgf.rondas_auditoria_spec preparar --feature <FEAT> --destino "$LIMPIO" --cierre
+sed -n '/^## Prompt de la ronda de cierre/,/^## Prompt de la ronda de verificación/{//!p}' .kiro/prompts/auditar-spec.md > "$LIMPIO.prompt.md"
+```
+
+Es la última ronda. Al llevarla al registro, `kind: cierre` y `verdict` (`CERRADA` o `CON_RESERVAS`, el que dice la última línea del informe) y las reservas como hallazgos.
+
 ## Paso 4. La sesión del auditor (la hace la persona)
 
 Abrí la ventana: `kiro -n "$LIMPIO"`. Después pedile a la persona, en este orden:
@@ -99,7 +129,7 @@ Abrí la ventana: `kiro -n "$LIMPIO"`. Después pedile a la persona, en este ord
 
 ## Paso 5. Verificar, contar y registrar
 
-1. El informe existe, no está vacío y termina con la línea de totales. Si llegó cortado, no lo registres: informalo y repetí el paso 4. Si no está en `$LIMPIO.informe.md`, buscalo adentro del clean-room (en el ciclo `alta-personas` la sesión del auditor lo guardó ahí) y movelo comprobando que el contenido no cambió:
+1. El informe existe, no está vacío y termina con la línea de totales. Si llegó cortado, no lo registres: informalo y repetí el paso 4. Si no está en `$LIMPIO.informe.md`, buscalo adentro del clean-room (la sesión del auditor puede haberlo guardado ahí) y movelo comprobando que el contenido no cambió:
 
    ```bash
    find "$LIMPIO" -name '*.informe.md'
@@ -128,9 +158,15 @@ Abrí la ventana: `kiro -n "$LIMPIO"`. Después pedile a la persona, en este ord
        --bloqueantes-abiertos <N> --resumen "<una línea: ronda, totales y qué se encontró>"
    ```
 
-6. Commiteá `auditoria-spec.md` y su evidencia: `git add <SPEC> && git commit -m "spec(<FEAT>): auditoría spec-only, ronda <k>"`.
+6. Llevá la ronda al registro `<SPEC>/auditoria-spec-rondas.yaml` (si no existe, copiá `.kiro/spec-templates/auditoria-spec-rondas.template.yaml`): agregá la ronda con `contract_commit: $COMMIT` y un hallazgo por ítem del informe, todos `ABIERTO`. Después `uv run python -m scripts.sfgf.rondas_auditoria_spec validar --feature <FEAT>`.
+7. Commiteá `auditoria-spec.md`, su evidencia y el registro: `git add <SPEC> && git commit -m "spec(<FEAT>): auditoría spec-only, ronda <k>"`.
 
 ## Si quedan bloqueantes (D7)
+
+Los hallazgos no bloquean el Gate 1: la persona puede firmar sin corregirlos y sin correr otra ronda.
+No abras una ronda nueva si no la pide.
+
+**Decidí cada hallazgo y dejalo escrito.** Con la tabla de abajo, la persona resuelve cada uno y lo pasás en `auditoria-spec-rondas.yaml` a `CORREGIDO` (qué cambió, cuando ya se corrigió y commiteó), `ACEPTADO` o `FALSO_POSITIVO` (`reason` y `decided_by` con una persona real: no lo completes por ella). Un hallazgo decidido no se reabre en la ronda siguiente sin evidencia nueva; por eso hay que decidirlos todos antes de otra ronda.
 
 Para una Feature XS, solo se eleva una `CONTRADICCION_DIRECTA` registrada como bloqueante. Mostrá al
 Spec Architect los dos pasajes incompatibles reproducidos literalmente desde `requirements.md`,
@@ -139,7 +175,7 @@ Request: el Spec Architect decide si corresponde abrirlo.
 Las recomendaciones `FUNCIONAL` y las deudas `PLATAFORMA` quedan en la evidencia y no invalidan una
 auditoría sin contradicciones directas. Un hallazgo que viene de algo que el clean-room no tenía es
 un defecto de esta skill: informalo. Para otras tallas, cualquier corrección la hace **otra sesión**
-que la del auditor. Todo cambio de contrato exige una auditoría nueva; un cambio en `requirements.md`
+que la del auditor. Un cambio de contrato deja desactualizada la auditoría registrada; un cambio en `requirements.md`
 exige además repetir el análisis. Cada ronda usa un clean-room y una sesión nuevos.
 
 ## Al terminar
