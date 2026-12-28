@@ -41,15 +41,37 @@ lifecycle:
       impact_on_verdict: La observación no reclasifica ni oculta el veredicto formal REJECTED.
   gate_3_client_uat:
     accepted: true
+    accepted_at: '2026-12-28T15:10:21Z'
+    receipt_ref: UAT-FEAT-000-002
+    receipt_sha256: 2fe1295757cc3b9ec62a107a03a9d3eeb0ef403bc1dac14a97efd1f02017f65c
+    merged_pr_url: https://github.com/esotomayor-sms/alta-personas/pull/18
+    mode: delegado
+    delegated_roles:
+    - Cliente — Responsable de la mesa de entradas (SMS)
+    delegation_evidence: 'Ciclo de prueba del framework: cliente ficticio; el Spec Architect firma su rol por decisión del
+      responsable del ciclo en la sesión UAT del 2026-12-23, como en el Gate 1.'
+    completed_by: persona
+    simulated: false
+    previewed_sha: ab9db916b8cc0fd54b2989f47b2713f154f55e84
+    previewed_head: 8b686e567d9b4a603622b13b56f6997c4977258b
+    preview_profile: ligero
+    preview_environment: preview local presencial
+    signatures_verified: true
+    uat_schema: 2
+  gate_3_client_uat_history:
+  - accepted: true
     accepted_at: '2026-12-17T20:17:03Z'
     receipt_ref: UAT-FEAT-000-001
     receipt_sha256: 3cf213b1993cef64e365b519b5d1d69be2ba1991ea6bb9f4dc5b0b3d75047fdf
     merged_pr_url: https://github.com/esotomayor-sms/alta-personas/pull/10
-  gate_3_client_uat_history: []
+    released_at:
+    invalidated_at: '2026-12-22T19:04:15Z'
+    invalidated_reason: 'El recibo UAT-FEAT-000-001 lo completó y firmó el agente (Kiro) por autorización, sin sesión UAT
+      ni firma de una persona: no es una aceptación humana (docs/08 §3 de SF-GF).'
 telemetry:
   worktree_branch: feat/FEAT-000-persona-alta
   started_building_at:
   completed_validation_at: '2026-12-16T20:35:03+00:00'
-  released_at:
+  released_at: '2026-12-28T15:15:28Z'
   cycle_time_hours:
   human_interventions_count: 0
