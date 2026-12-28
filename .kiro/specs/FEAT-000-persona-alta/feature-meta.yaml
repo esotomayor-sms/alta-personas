@@ -40,11 +40,24 @@ lifecycle:
       detail: Gemini devolvió 429 RESOURCE_EXHAUSTED durante la ejecución del Gatekeeper.
       impact_on_verdict: La observación no reclasifica ni oculta el veredicto formal REJECTED.
   gate_3_client_uat:
-    accepted: false
-    accepted_at:
-    receipt_ref: ''
-    receipt_sha256: ''
+    accepted: true
+    accepted_at: '2026-12-28T15:10:21Z'
+    receipt_ref: UAT-FEAT-000-002
+    receipt_sha256: 2fe1295757cc3b9ec62a107a03a9d3eeb0ef403bc1dac14a97efd1f02017f65c
     merged_pr_url: ''
+    mode: delegado
+    delegated_roles:
+    - Cliente — Responsable de la mesa de entradas (SMS)
+    delegation_evidence: 'Ciclo de prueba del framework: cliente ficticio; el Spec Architect firma su rol por decisión del
+      responsable del ciclo en la sesión UAT del 2026-12-23, como en el Gate 1.'
+    completed_by: persona
+    simulated: false
+    previewed_sha: ab9db916b8cc0fd54b2989f47b2713f154f55e84
+    previewed_head: 8b686e567d9b4a603622b13b56f6997c4977258b
+    preview_profile: ligero
+    preview_environment: preview local presencial
+    signatures_verified: true
+    uat_schema: 2
   gate_3_client_uat_history:
   - accepted: true
     accepted_at: '2026-12-17T20:17:03Z'
